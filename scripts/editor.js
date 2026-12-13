@@ -356,7 +356,38 @@ const editor = {
         firebase.auth().signOut()
         localStorage.removeItem('email')
     },
+    initSplitter: function () {
+        const container = document.getElementById('editor')
+        const splitter = document.getElementById('splitter')
+        const setShare = share => {
+            const value = Math.max(10, Math.min(90, share))
+            container.style.setProperty('--editor-share', value / 100)
+            splitter.setAttribute('aria-valuenow', Math.round(value))
+        }
+
+        splitter.addEventListener('pointerdown', event => {
+            if (event.button !== 0) return
+            event.preventDefault()
+            splitter.setPointerCapture(event.pointerId)
+        })
+        splitter.addEventListener('pointermove', event => {
+            if (!splitter.hasPointerCapture(event.pointerId)) return
+            const bounds = container.getBoundingClientRect()
+            const available = bounds.width - splitter.offsetWidth
+            if (available > 0) setShare((event.clientX - bounds.left - splitter.offsetWidth / 2) / available * 100)
+        })
+        splitter.addEventListener('keydown', event => {
+            const current = Number(splitter.getAttribute('aria-valuenow'))
+            if (event.key === 'ArrowLeft') setShare(current - 2)
+            else if (event.key === 'ArrowRight') setShare(current + 2)
+            else if (event.key === 'Home') setShare(10)
+            else if (event.key === 'End') setShare(90)
+            else return
+            event.preventDefault()
+        })
+    },
     init: function () {
+        editor.initSplitter()
         setInterval(() => {
             editor.save()
         }, 30000);

@@ -28,6 +28,11 @@
 <div id="output"></div>
 <span id="words"></span>
 <span id="characters"></span>
+<div id="editor" style="width: 1010px">
+    <div id="left"></div>
+    <div id="splitter" role="separator" aria-valuenow="50" style="width: 10px"></div>
+    <div id="right"></div>
+</div>
 <pre id="results"></pre>
 <script src="../scripts/parser.js"></script>
 <script src="../scripts/editor.js"></script>
@@ -409,6 +414,38 @@
         assert(!document.querySelector('[data-no-phpbb][data-no-mybb]').disabled && sizes[2].value === '150', 'MAL controls restored')
         parser.setFlavor('standard')
         assert(!document.querySelector('[data-standard-only]').disabled && sizes[3].value === '14', 'Jcink controls restored')
+    })
+    test('Splitter drag changes only horizontal pane share and clamps both ends', () => {
+        const container = document.getElementById('editor')
+        const splitter = document.getElementById('splitter')
+        let captured = null
+        splitter.setPointerCapture = id => captured = id
+        splitter.hasPointerCapture = id => captured === id
+        editor.initSplitter()
+        const left = container.getBoundingClientRect().left
+        const pointer = (type, x, y) => splitter.dispatchEvent(new PointerEvent(type, {
+            pointerId: 1, button: 0, clientX: x, clientY: y, bubbles: true
+        }))
+        pointer('pointerdown', left + 505, 10)
+        pointer('pointermove', left + 705, 100)
+        assert(splitter.getAttribute('aria-valuenow') === '70', 'drag adjusts editor width')
+        pointer('pointermove', left + 705, 500)
+        assert(splitter.getAttribute('aria-valuenow') === '70', 'vertical movement does not change width')
+        pointer('pointermove', left - 100, 500)
+        assert(splitter.getAttribute('aria-valuenow') === '10', 'minimum width')
+        pointer('pointermove', left + 1200, 500)
+        assert(splitter.getAttribute('aria-valuenow') === '90', 'maximum width')
+    })
+    test('Splitter supports keyboard resizing', () => {
+        const splitter = document.getElementById('splitter')
+        const press = key => splitter.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+        press('Home')
+        press('ArrowLeft')
+        assert(splitter.getAttribute('aria-valuenow') === '10', 'minimum is enforced')
+        press('ArrowRight')
+        assert(splitter.getAttribute('aria-valuenow') === '12', 'arrow adjusts width')
+        press('End')
+        assert(splitter.getAttribute('aria-valuenow') === '90', 'end reaches maximum')
     })
     document.getElementById('results').textContent = results.join('\n')
 </script>
