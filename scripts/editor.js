@@ -1,6 +1,10 @@
 const editor = {
     file: document.getElementById('file'),
     apply: function (code, type = null) {
+        if (parser.flavor === 'xenforo' && code === 'align' && type === 'justify') {
+            alert('XenForo does not support justified text.')
+            return
+        }
         let before
         let after
         switch (code) {
@@ -79,8 +83,8 @@ const editor = {
                 after = '[/font]'
                 break
             case 'align':
-                before = parser.flavor === 'mal' ? `[${type}]` : `[align=${type}]`
-                after = parser.flavor === 'mal' ? `[/${type}]` : '[/align]'
+                before = parser.flavor !== 'standard' ? `[${type}]` : `[align=${type}]`
+                after = parser.flavor !== 'standard' ? `[/${type}]` : '[/align]'
                 break
         }
         document.querySelectorAll('#buttons select').forEach(el => el.value = 0);

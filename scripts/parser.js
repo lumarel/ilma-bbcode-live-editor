@@ -121,9 +121,9 @@ const parser = {
     output: document.getElementById('output'),
     words: document.getElementById('words'),
     characters: document.getElementById('characters'),
-    flavor: localStorage.bbcodeFlavor === 'mal' ? 'mal' : 'standard',
+    flavor: ['mal', 'xenforo'].includes(localStorage.bbcodeFlavor) ? localStorage.bbcodeFlavor : 'standard',
     parse: function (text) {
-        if (parser.flavor === 'mal') return parser.parseMal(text)
+        if (parser.flavor !== 'standard') return parser.parseForum(text)
         let oldp = 0
         let newp = 0
         let state = 0
@@ -295,10 +295,11 @@ const parser = {
 
         return result
     },
-    parseMal: function (text) {
-        const tags = ['b', 'i', 'u', 's', 'size', 'color', 'font', 'center', 'right', 'justify',
-            'list', '*', 'code', 'pre', 'quote', 'spoiler', 'url', 'img', 'yt', 'sub', 'sup',
-            'hr', 'table', 'tr', 'td']
+    parseForum: function (text) {
+        const tags = ['b', 'i', 'u', 's', 'size', 'color', 'font', 'center', 'right',
+            'list', '*', 'code', 'quote', 'spoiler', 'url', 'img', 'table', 'tr', 'td',
+            ...(parser.flavor === 'mal' ? ['justify', 'pre', 'yt', 'sub', 'sup', 'hr'] :
+                ['left', 'email', 'media', 'ispoiler', 'icode', 'indent', 'th', 'heading', 'plain'])]
         const result = document.createDocumentFragment()
         const stack = [{ content: result }]
         const tokens = /\[(\/?)([a-z]+|\*)([^\]]*)\]/gi
@@ -313,7 +314,7 @@ const parser = {
         }
         const close = () => {
             const frame = stack.pop()
-            stack[stack.length - 1].content.appendChild(parser.malTag(frame.tag, frame.arg, frame.content))
+            stack[stack.length - 1].content.appendChild(parser.forumTag(frame.tag, frame.arg, frame.content))
         }
         while ((match = tokens.exec(text))) {
             appendText(text.substring(position, match.index))
@@ -330,7 +331,8 @@ const parser = {
                 else appendText(match[0])
             } else if (tag === 'hr') {
                 stack[stack.length - 1].content.appendChild(document.createElement('hr'))
-            } else if (tag === 'code' || tag === 'pre') {
+            } else if (['code', 'pre', 'icode', 'plain'].includes(tag) &&
+                !(parser.flavor === 'xenforo' && ['code', 'icode'].includes(tag) && /^=(?:rich|"rich"|'rich')$/i.test(arg))) {
                 const end = new RegExp('\\[/' + tag + '\\]', 'gi')
                 end.lastIndex = position
                 const closing = end.exec(text)
@@ -338,9 +340,14 @@ const parser = {
                     appendText(match[0])
                     continue
                 }
-                const el = document.createElement(tag)
-                el.textContent = text.substring(position, closing.index)
-                stack[stack.length - 1].content.appendChild(el)
+                const raw = text.substring(position, closing.index)
+                if (tag === 'plain') {
+                    appendText(raw)
+                } else {
+                    const content = document.createDocumentFragment()
+                    content.appendChild(document.createTextNode(raw))
+                    stack[stack.length - 1].content.appendChild(parser.forumTag(tag, arg, content))
+                }
                 position = tokens.lastIndex = end.lastIndex
             } else {
                 if (tag === '*') {
@@ -361,27 +368,52 @@ const parser = {
         }
         return result
     },
-    malTag: function (tag, arg, content) {
+    forumTag: function (tag, arg, content) {
         const unquote = value => value.replace(/^(["'])([\s\S]*)\1$/, '$2')
         const value = unquote(arg.replace(/^=/, ''))
+        const xenforo = parser.flavor === 'xenforo'
+        if ((tag === 'media' && value.toLowerCase() !== 'youtube') ||
+            (xenforo && tag === 'size' && !/^[1-7]$/.test(value)) ||
+            (tag === 'heading' && !/^[1-3]$/.test(value))) {
+            return document.createTextNode('[' + tag + arg + ']' + content.textContent + '[/' + tag + ']')
+        }
         let el = document.createElement(tag === '*' ? 'li' : tag === 'list' ? (value === '1' ? 'ol' : 'ul') :
-            tag === 'quote' ? 'blockquote' : tag === 'url' ? 'a' :
+            tag === 'quote' ? 'blockquote' : tag === 'url' || tag === 'email' ? 'a' :
             ['size', 'color', 'font'].includes(tag) ? 'span' :
-            ['center', 'right', 'justify'].includes(tag) ? 'div' :
-            tag === 'spoiler' ? 'details' : tag === 'yt' ? 'iframe' : tag)
+            ['left', 'center', 'right', 'justify', 'indent'].includes(tag) ? 'div' :
+            tag === 'spoiler' ? 'details' : tag === 'yt' || tag === 'media' ? 'iframe' :
+            tag === 'icode' ? 'code' : tag === 'ispoiler' ? 'button' :
+            tag === 'heading' ? 'h' + (Number(value) + 1) : tag)
         if (tag === 'size' && /^\d+(?:\.\d+)?$/.test(value) && Number(value) > 0) {
-            el.style.fontSize = value + '%'
+            el.style.fontSize = xenforo ? [9, 10, 12, 15, 18, 22, 26][Number(value) - 1] + 'px' : value + '%'
         } else if (tag === 'color') {
             el.style.color = value
         } else if (tag === 'font') {
-            el.style.fontFamily = value.toLowerCase() === 'fontawesome' ? 'Font Awesome 5 Free' : value
-            if (value.toLowerCase() === 'fontawesome') el.style.fontWeight = '900'
-        } else if (['center', 'right', 'justify'].includes(tag)) {
+            el.style.fontFamily = !xenforo && value.toLowerCase() === 'fontawesome' ? 'Font Awesome 5 Free' : value
+            if (!xenforo && value.toLowerCase() === 'fontawesome') el.style.fontWeight = '900'
+        } else if (['left', 'center', 'right', 'justify'].includes(tag)) {
             el.style.textAlign = tag
+        } else if (tag === 'indent') {
+            el.style.marginLeft = (/^[1-9]\d*$/.test(value) ? Number(value) : 1) * 30 + 'px'
+        } else if (tag === 'code' || tag === 'icode') {
+            if (tag === 'icode') el.classList.add('inline-code')
+            if (value && value.toLowerCase() !== 'rich') el.setAttribute('data-language', value)
+        } else if (tag === 'ispoiler') {
+            el.type = 'button'
+            el.className = 'inline-spoiler'
+            el.setAttribute('aria-expanded', 'false')
+            el.setAttribute('aria-label', 'Show spoiler')
+            el.onclick = function () {
+                const revealed = el.classList.toggle('revealed')
+                el.setAttribute('aria-expanded', String(revealed))
+                if (revealed) el.removeAttribute('aria-label')
+                else el.setAttribute('aria-label', 'Show spoiler')
+            }
         } else if (tag === 'quote' && value) {
             const author = document.createElement('div')
-            author.className = 'mal-quote-author'
-            author.textContent = unquote(value.replace(/\s+message=\d+$/, '')) + ' said:'
+            author.className = 'quote-author'
+            author.textContent = unquote(xenforo ? value.split(/,\s*(?:post|member):/)[0] :
+                value.replace(/\s+message=\d+$/, '')) + ' said:'
             el.appendChild(author)
         } else if (tag === 'spoiler') {
             const summary = document.createElement('summary')
@@ -393,6 +425,9 @@ const parser = {
                 el.setAttribute('href', url)
                 el.setAttribute('rel', 'noopener noreferrer')
             }
+        } else if (tag === 'email') {
+            const email = value || content.textContent
+            if (/^[^\s@<>?&#]+@[^\s@<>?&#]+\.[^\s@<>?&#]+$/.test(email)) el.setAttribute('href', 'mailto:' + email)
         } else if (tag === 'img') {
             const url = content.textContent.trim()
             if (!whitelist.img.test(url)) return document.createTextNode(url)
@@ -413,9 +448,9 @@ const parser = {
                 else if (name === 'alt' || name === 'title') el.setAttribute(name, value)
             }
             return el
-        } else if (tag === 'yt') {
+        } else if (tag === 'yt' || tag === 'media') {
             const id = content.textContent.trim()
-            if (!/^[\w-]{11}$/.test(id)) return document.createTextNode('[yt]' + id + '[/yt]')
+            if (!/^[\w-]{11}$/.test(id)) return document.createTextNode('[' + tag + arg + ']' + id + '[/' + tag + ']')
             el.src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=1'
             el.title = 'YouTube video'
             el.loading = 'lazy'
@@ -427,17 +462,20 @@ const parser = {
     },
     updateFlavor: function () {
         const mal = parser.flavor === 'mal'
+        const xenforo = parser.flavor === 'xenforo'
         document.getElementById('bbcode-flavor').value = parser.flavor
         parser.output.classList.toggle('mal-preview', mal)
-        document.querySelectorAll('[data-standard-only]').forEach(el => el.disabled = mal)
+        parser.output.classList.toggle('xenforo-preview', xenforo)
+        document.querySelectorAll('[data-standard-only]').forEach(el => el.disabled = parser.flavor !== 'standard')
+        document.querySelectorAll('[data-no-xenforo]').forEach(el => el.disabled = xenforo)
         const sizes = document.querySelector('select[name="size"]').options
-        const values = mal ? ['50', '150', '200'] : ['1', '7', '14']
+        const values = mal ? ['50', '150', '200'] : xenforo ? ['1', '5', '7'] : ['1', '7', '14']
         values.forEach((value, index) => {
             sizes[index + 1].value = value
         })
     },
     setFlavor: function (flavor) {
-        if (!['standard', 'mal'].includes(flavor)) throw new Error('Unknown BBCode flavor: ' + flavor)
+        if (!['standard', 'mal', 'xenforo'].includes(flavor)) throw new Error('Unknown BBCode flavor: ' + flavor)
         parser.flavor = flavor
         localStorage.bbcodeFlavor = parser.flavor
         parser.updateFlavor()
@@ -445,10 +483,10 @@ const parser = {
     },
     preview: function (content) {
         const scroll = parser.output.scrollTop
-        const result = parser.parse(parser.flavor === 'mal' ? content : content.trim())
+        const result = parser.parse(parser.flavor !== 'standard' ? content : content.trim())
         parser.output.innerHTML = ''
         parser.output.appendChild(result)
-        if (parser.flavor !== 'mal') {
+        if (parser.flavor === 'standard') {
             // hack for lists
             parser.output.innerHTML = parser.output.innerHTML.replace(/<li><\/li>/g, '<li>')
         }
@@ -457,7 +495,7 @@ const parser = {
         parser.count()
     },
     smartSymbols: function () {
-        if (parser.flavor !== 'mal' && localStorage.autoformat === 'true') {
+        if (parser.flavor === 'standard' && localStorage.autoformat === 'true') {
             let str = parser.input.value.replace('--', '—').replace('...', '…')
             str = str.replace(/(^')|((([\s{\[\(>]')|([\s>]"'))(?!([^<])*?>)(?!<script[^>]*?>)(?![^<]*?<\/script>|$))/gi,
                 function ($1$2) {
