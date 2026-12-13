@@ -376,6 +376,7 @@ const editor = {
             const available = bounds.width - splitter.offsetWidth
             if (available > 0) setShare((event.clientX - bounds.left - splitter.offsetWidth / 2) / available * 100)
         })
+        splitter.addEventListener('dblclick', () => setShare(50))
         splitter.addEventListener('keydown', event => {
             const current = Number(splitter.getAttribute('aria-valuenow'))
             if (event.key === 'ArrowLeft') setShare(current - 2)

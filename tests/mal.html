@@ -447,5 +447,12 @@
         press('End')
         assert(splitter.getAttribute('aria-valuenow') === '90', 'end reaches maximum')
     })
+    test('Double-clicking the splitter resets it to the center', () => {
+        const container = document.getElementById('editor')
+        const splitter = document.getElementById('splitter')
+        splitter.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+        assert(splitter.getAttribute('aria-valuenow') === '50', 'accessible value resets')
+        assert(container.style.getPropertyValue('--editor-share') === '0.5', 'pane share resets')
+    })
     document.getElementById('results').textContent = results.join('\n')
 </script>
