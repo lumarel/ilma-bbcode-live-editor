@@ -5,6 +5,10 @@ const editor = {
             alert('This formatting is not supported by default in phpBB.')
             return
         }
+        if (parser.flavor === 'mybb' && ['table', 'spoiler', 'html', 'roll'].includes(code)) {
+            alert('This formatting is not supported by default in MyBB.')
+            return
+        }
         if (parser.flavor === 'xenforo' && code === 'align' && type === 'justify') {
             alert('XenForo does not support justified text.')
             return
@@ -87,8 +91,8 @@ const editor = {
                 after = '[/font]'
                 break
             case 'align':
-                before = parser.flavor !== 'standard' ? `[${type}]` : `[align=${type}]`
-                after = parser.flavor !== 'standard' ? `[/${type}]` : '[/align]'
+                before = ['standard', 'mybb'].includes(parser.flavor) ? `[align=${type}]` : `[${type}]`
+                after = ['standard', 'mybb'].includes(parser.flavor) ? '[/align]' : `[/${type}]`
                 break
         }
         document.querySelectorAll('#buttons select').forEach(el => el.value = 0);

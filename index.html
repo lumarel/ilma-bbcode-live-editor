@@ -82,10 +82,10 @@
                 <button class="fas fa-link" onclick="editor.apply('link')" title="Link"></button>
                 <button onclick="editor.apply('image')" title="Image">IMG</button>
                 <button data-no-xenforo data-no-phpbb onclick="editor.apply('hr')" title="Horizontal rule">—</button>
-                <button data-no-phpbb class="fas fa-table" onclick="editor.apply('table')" title="Table"></button>
+                <button data-no-phpbb data-no-mybb class="fas fa-table" onclick="editor.apply('table')" title="Table"></button>
                 <button data-standard-only onclick="editor.apply('html')" title="HTML">DOHTML</button>
                 <button data-standard-only onclick="editor.apply('roll')" title="Dice Roll">ROLL</button>
-                <button data-no-phpbb onclick="editor.apply('spoiler')" title="Spoiler">SPOILER</button>
+                <button data-no-phpbb data-no-mybb onclick="editor.apply('spoiler')" title="Spoiler">SPOILER</button>
                 <select data-no-phpbb name="font" onchange="editor.apply('font', this.options[this.selectedIndex].value)">
                     <option value="0">Font Family</option>
                     <option value="Arial" style="font-family:Arial">Arial</option>
@@ -177,6 +177,7 @@
                     <option value="mal">MyAnimeList</option>
                     <option value="xenforo">XenForo</option>
                     <option value="phpbb">phpBB</option>
+                    <option value="mybb">MyBB</option>
                 </select>
                 <label for="editor-font">Editor Font</label>
                 <select name="editor-font"
