@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MAL preview tests</title>
+<label for="bbcode-flavor">BBCode flavor</label>
+<select id="bbcode-flavor" onchange="parser.setFlavor(this.value)">
+    <option value="standard" selected>Jcink</option>
+    <option value="mal">MyAnimeList</option>
+</select>
+<div id="preview-label">Preview</div>
+<div id="buttons">
+    <button data-standard-only></button>
+    <select name="size">
+        <option value="0">Size</option>
+        <option value="1">Small</option>
+        <option value="7">Large</option>
+        <option value="14">Largest</option>
+    </select>
+</div>
+<input id="file" type="file">
+<textarea id="input"></textarea>
+<div id="output"></div>
+<span id="words"></span>
+<span id="characters"></span>
+<pre id="results"></pre>
+<script src="../scripts/parser.js"></script>
+<script src="../scripts/editor.js"></script>
+<script>
+    const results = []
+    const assert = (condition, message) => {
+        if (!condition) throw new Error(message)
+    }
+    const test = (name, run) => {
+        try {
+            run()
+            results.push('PASS: ' + name)
+        } catch (error) {
+            results.push('FAIL: ' + name + ': ' + error.message)
+            console.error(error)
+        }
+    }
+    const parse = text => {
+        const el = document.createElement('div')
+        el.appendChild(parser.parse(text))
+        return el
+    }
+    parser.flavor = 'mal'
+    parser.updateFlavor()
+    test('MAL percentage sizes, nested formatting and alignment', () => {
+        const el = parse('[CENTER][size=150][b]outer [b]inner[/b][/b][/size][/CENTER][justify]text[/justify]')
+        assert(el.querySelector('div').style.textAlign === 'center', 'center')
+        assert(el.querySelector('span').style.fontSize === '150%', 'percentage size')
+        assert(el.querySelector('b b').textContent === 'inner', 'same-tag nesting')
+        assert(el.lastElementChild.style.textAlign === 'justify', 'justify')
+    })
+    test('Numbered and nested lists close items implicitly', () => {
+        const el = parse('[list=1][*]one[list][*]nested[/list][*][i]two[/i][/list]')
+        assert(el.querySelectorAll('ol > li').length === 2, 'two numbered items')
+        assert(el.querySelector('ol > li > ul > li').textContent === 'nested', 'nested item')
+        assert(el.querySelector('ol > li:last-child i').textContent === 'two', 'formatted item')
+        assert(!el.textContent.includes('[*]'), 'no raw markers')
+    })
+    test('Code and pre blocks preserve raw text and whitespace', () => {
+        const el = parse('[code][b]literal[/b]\n<script>alert(1)<\/script>[/code][pre]  a\n b[/pre]')
+        assert(el.querySelector('code').textContent === '[b]literal[/b]\n<script>alert(1)<\/script>', 'literal code')
+        assert(!el.querySelector('b, script'), 'no parsing or HTML execution')
+        assert(el.querySelector('pre').textContent === '  a\n b', 'pre whitespace')
+    })
+    test('Attributed quotes and named spoilers', () => {
+        const el = parse('[quote="Alice" message=123]Hi [spoiler="big secret"][b]hidden[/b][/spoiler][/quote]')
+        assert(el.querySelector('.mal-quote-author').textContent === 'Alice said:', 'quote author')
+        assert(el.querySelector('summary').textContent === 'big secret', 'spoiler name')
+        assert(!el.querySelector('details').open, 'spoiler starts closed')
+        assert(el.querySelector('details b').textContent === 'hidden', 'spoiler formatting')
+    })
+    test('Images, safe links and YouTube IDs', () => {
+        const el = parse('[img align=right width=100 height=80 alt="a picture"]https://example.com/a.png[/img]' +
+            '[img=20x30]https://example.com/b.png[/img][url=javascript:alert(1)]unsafe[/url]' +
+            '[url=https://example.com][b]safe[/b][/url][yt]UvHaYK3LDYU[/yt]')
+        assert(el.querySelector('img').style.cssFloat === 'right', 'image alignment')
+        assert(el.querySelector('img').width === 100 && el.querySelector('img').alt === 'a picture', 'image attributes')
+        assert(el.querySelectorAll('img')[1].height === 30, 'compact dimensions')
+        assert(!el.querySelector('a').hasAttribute('href'), 'reject script URL')
+        assert(el.querySelector('a[href] b').textContent === 'safe', 'formatted link')
+        assert(el.querySelector('iframe').src === 'https://www.youtube-nocookie.com/embed/UvHaYK3LDYU?rel=1', 'MAL video embed URL')
+    })
+    test('Unknown and incomplete tags remain visible', () => {
+        assert(parse('[roll]1d6[/roll][dohtml]<b>raw</b>[/dohtml]').textContent ===
+            '[roll]1d6[/roll][dohtml]<b>raw</b>[/dohtml]', 'unsupported tags')
+        assert(parse('[b]unfinished').textContent === '[b]unfinished', 'unclosed tag')
+        assert(parse('x[/b] [code]unfinished').textContent === 'x[/b] [code]unfinished', 'unmatched tags')
+    })
+    test('Switching preserves source, selection, draft state and URL', () => {
+        parser.input.value = '[size=150]text[/size]'
+        parser.input.setSelectionRange(2, 8)
+        const documents = localStorage.documents
+        const url = location.href
+        const selector = document.getElementById('bbcode-flavor')
+        selector.value = 'standard'
+        selector.dispatchEvent(new Event('change'))
+        assert(parser.flavor === 'standard', 'standard mode')
+        assert(selector.selectedOptions[0].textContent === 'Jcink', 'original flavor option')
+        assert(document.getElementById('preview-label').textContent === 'Preview', 'original preview label unchanged')
+        assert(parser.input.value === '[size=150]text[/size]', 'unchanged source')
+        assert(parser.input.selectionStart === 2 && parser.input.selectionEnd === 8, 'selection preserved')
+        assert(localStorage.documents === documents && location.href === url, 'draft untouched')
+        assert(parse('[b]bold[/b]').querySelector('b').textContent === 'bold', 'original parser')
+        assert(!document.querySelector('[data-standard-only]').disabled, 'original toolbar restored')
+        selector.value = 'mal'
+        selector.dispatchEvent(new Event('change'))
+        assert(localStorage.bbcodeFlavor === 'mal', 'mode persisted')
+        assert(document.getElementById('preview-label').textContent === 'Preview', 'MAL preview label unchanged')
+        assert(selector.selectedOptions[0].textContent === 'MyAnimeList', 'MAL flavor option')
+        assert(document.querySelector('select[name="size"]').options[2].value === '150', 'MAL toolbar size')
+    })
+    test('MAL toolbar emits native alignment and size tags', () => {
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('align', 'right')
+        assert(parser.input.value === '[right]text[/right]', 'MAL right tag')
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('size', document.querySelector('select[name="size"]').options[2].value)
+        assert(parser.input.value === '[size=150]text[/size]', 'MAL size tag')
+        assert(parser.output.querySelector('span').style.fontSize === '150%', 'rendered toolbar size')
+        parser.input.value = 'secret'
+        parser.input.setSelectionRange(0, 6)
+        editor.apply('spoiler')
+        assert(parser.input.value === '[spoiler]secret[/spoiler]', 'spoiler tag')
+        assert(!parser.output.querySelector('details').open, 'toolbar spoiler starts closed')
+    })
+    test('MAL editing leaves smart punctuation and code intact', () => {
+        localStorage.autoformat = 'true'
+        parser.input.value = '[code]"quoted"... --[/code]'
+        assert(parser.smartSymbols() === parser.input.value, 'raw text preserved')
+    })
+    document.getElementById('results').textContent = results.join('\n')
+</script>
