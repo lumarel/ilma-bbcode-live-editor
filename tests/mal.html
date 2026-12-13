@@ -1,0 +1,414 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>BBCode flavor tests</title>
+<label for="bbcode-flavor">BBCode flavor</label>
+<select id="bbcode-flavor" onchange="parser.setFlavor(this.value)">
+    <option value="standard" selected>Jcink</option>
+    <option value="mal">MyAnimeList</option>
+    <option value="xenforo">XenForo</option>
+    <option value="phpbb">phpBB</option>
+    <option value="mybb">MyBB</option>
+</select>
+<div id="preview-label">Preview</div>
+<div id="buttons">
+    <button data-standard-only></button>
+    <button data-no-xenforo></button>
+    <button data-no-phpbb></button>
+    <button data-no-xenforo data-no-phpbb></button>
+    <button data-no-phpbb data-no-mybb></button>
+    <select name="size">
+        <option value="0">Size</option>
+        <option value="1">Small</option>
+        <option value="7">Large</option>
+        <option value="14">Largest</option>
+    </select>
+</div>
+<input id="file" type="file">
+<textarea id="input"></textarea>
+<div id="output"></div>
+<span id="words"></span>
+<span id="characters"></span>
+<pre id="results"></pre>
+<script src="../scripts/parser.js"></script>
+<script src="../scripts/editor.js"></script>
+<script>
+    const results = []
+    const assert = (condition, message) => {
+        if (!condition) throw new Error(message)
+    }
+    const test = (name, run) => {
+        try {
+            run()
+            results.push('PASS: ' + name)
+        } catch (error) {
+            results.push('FAIL: ' + name + ': ' + error.message)
+            console.error(error)
+        }
+    }
+    const parse = text => {
+        const el = document.createElement('div')
+        el.appendChild(parser.parse(text))
+        return el
+    }
+    parser.flavor = 'mal'
+    parser.updateFlavor()
+    test('MAL percentage sizes, nested formatting and alignment', () => {
+        const el = parse('[CENTER][size=150][b]outer [b]inner[/b][/b][/size][/CENTER][justify]text[/justify]')
+        assert(el.querySelector('div').style.textAlign === 'center', 'center')
+        assert(el.querySelector('span').style.fontSize === '150%', 'percentage size')
+        assert(el.querySelector('b b').textContent === 'inner', 'same-tag nesting')
+        assert(el.lastElementChild.style.textAlign === 'justify', 'justify')
+    })
+    test('Numbered and nested lists close items implicitly', () => {
+        const el = parse('[list=1][*]one[list][*]nested[/list][*][i]two[/i][/list]')
+        assert(el.querySelectorAll('ol > li').length === 2, 'two numbered items')
+        assert(el.querySelector('ol > li > ul > li').textContent === 'nested', 'nested item')
+        assert(el.querySelector('ol > li:last-child i').textContent === 'two', 'formatted item')
+        assert(!el.textContent.includes('[*]'), 'no raw markers')
+    })
+    test('Code and pre blocks preserve raw text and whitespace', () => {
+        const el = parse('[code][b]literal[/b]\n<script>alert(1)<\/script>[/code][pre]  a\n b[/pre][code=rich][b]still literal[/b][/code]')
+        assert(el.querySelector('code').textContent === '[b]literal[/b]\n<script>alert(1)<\/script>', 'literal code')
+        assert(!el.querySelector('b, script'), 'no parsing or HTML execution')
+        assert(el.querySelector('pre').textContent === '  a\n b', 'pre whitespace')
+        assert(el.querySelectorAll('code')[1].textContent === '[b]still literal[/b]', 'MAL does not parse rich code')
+    })
+    test('Attributed quotes and named spoilers', () => {
+        const el = parse('[quote="Alice" message=123]Hi [spoiler="big secret"][b]hidden[/b][/spoiler][/quote]')
+        assert(el.querySelector('.quote-author').textContent === 'Alice said:', 'quote author')
+        assert(el.querySelector('summary').textContent === 'big secret', 'spoiler name')
+        assert(!el.querySelector('details').open, 'spoiler starts closed')
+        assert(el.querySelector('details b').textContent === 'hidden', 'spoiler formatting')
+    })
+    test('Images, safe links and YouTube IDs', () => {
+        const el = parse('[img align=right width=100 height=80 alt="a picture"]https://example.com/a.png[/img]' +
+            '[img=20x30]https://example.com/b.png[/img][url=javascript:alert(1)]unsafe[/url]' +
+            '[url=https://example.com][b]safe[/b][/url][yt]UvHaYK3LDYU[/yt]')
+        assert(el.querySelector('img').style.cssFloat === 'right', 'image alignment')
+        assert(el.querySelector('img').width === 100 && el.querySelector('img').alt === 'a picture', 'image attributes')
+        assert(el.querySelectorAll('img')[1].height === 30, 'compact dimensions')
+        assert(!el.querySelector('a').hasAttribute('href'), 'reject script URL')
+        assert(el.querySelector('a[href] b').textContent === 'safe', 'formatted link')
+        assert(el.querySelector('iframe').src === 'https://www.youtube-nocookie.com/embed/UvHaYK3LDYU?rel=1', 'MAL video embed URL')
+    })
+    test('Unknown and incomplete tags remain visible', () => {
+        assert(parse('[roll]1d6[/roll][dohtml]<b>raw</b>[/dohtml]').textContent ===
+            '[roll]1d6[/roll][dohtml]<b>raw</b>[/dohtml]', 'unsupported tags')
+        assert(parse('[b]unfinished').textContent === '[b]unfinished', 'unclosed tag')
+        assert(parse('x[/b] [code]unfinished').textContent === 'x[/b] [code]unfinished', 'unmatched tags')
+    })
+    test('Switching preserves source, selection, draft state and URL', () => {
+        parser.input.value = '[size=150]text[/size]'
+        parser.input.setSelectionRange(2, 8)
+        const documents = localStorage.documents
+        const url = location.href
+        const selector = document.getElementById('bbcode-flavor')
+        selector.value = 'standard'
+        selector.dispatchEvent(new Event('change'))
+        assert(parser.flavor === 'standard', 'standard mode')
+        assert(selector.selectedOptions[0].textContent === 'Jcink', 'original flavor option')
+        assert(document.getElementById('preview-label').textContent === 'Preview', 'original preview label unchanged')
+        assert(parser.input.value === '[size=150]text[/size]', 'unchanged source')
+        assert(parser.input.selectionStart === 2 && parser.input.selectionEnd === 8, 'selection preserved')
+        assert(localStorage.documents === documents && location.href === url, 'draft untouched')
+        assert(parse('[b]bold[/b]').querySelector('b').textContent === 'bold', 'original parser')
+        assert(!document.querySelector('[data-standard-only]').disabled, 'original toolbar restored')
+        selector.value = 'mal'
+        selector.dispatchEvent(new Event('change'))
+        assert(localStorage.bbcodeFlavor === 'mal', 'mode persisted')
+        assert(document.getElementById('preview-label').textContent === 'Preview', 'MAL preview label unchanged')
+        assert(selector.selectedOptions[0].textContent === 'MyAnimeList', 'MAL flavor option')
+        assert(document.querySelector('select[name="size"]').options[2].value === '150', 'MAL toolbar size')
+    })
+    test('MAL toolbar emits native alignment and size tags', () => {
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('align', 'right')
+        assert(parser.input.value === '[right]text[/right]', 'MAL right tag')
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('size', document.querySelector('select[name="size"]').options[2].value)
+        assert(parser.input.value === '[size=150]text[/size]', 'MAL size tag')
+        assert(parser.output.querySelector('span').style.fontSize === '150%', 'rendered toolbar size')
+        parser.input.value = 'secret'
+        parser.input.setSelectionRange(0, 6)
+        editor.apply('spoiler')
+        assert(parser.input.value === '[spoiler]secret[/spoiler]', 'spoiler tag')
+        assert(!parser.output.querySelector('details').open, 'toolbar spoiler starts closed')
+    })
+    test('MAL editing leaves smart punctuation and code intact', () => {
+        localStorage.autoformat = 'true'
+        parser.input.value = '[code]"quoted"... --[/code]'
+        assert(parser.smartSymbols() === parser.input.value, 'raw text preserved')
+    })
+    parser.flavor = 'xenforo'
+    parser.updateFlavor()
+    test('XenForo sizes, alignment, headings, indentation and table headers', () => {
+        const el = parse('[left][size=1]small[/size][size=7][b]big[/b][/size][/left]' +
+            '[heading=3]Heading[/heading][indent=2]Indented[/indent][table][tr][th]Header[/th][td]Cell[/td][/tr][/table]')
+        assert(el.querySelector('div').style.textAlign === 'left', 'native left alignment')
+        assert(el.querySelectorAll('span')[0].style.fontSize === '9px', 'small size')
+        assert(el.querySelectorAll('span')[1].style.fontSize === '26px', 'large size')
+        assert(el.querySelector('span b').textContent === 'big', 'nested formatting')
+        assert(el.querySelector('h4').textContent === 'Heading', 'heading level')
+        assert(el.querySelectorAll('div')[1].style.marginLeft === '60px', 'indent level')
+        assert(el.querySelector('table tr th').textContent === 'Header', 'table header')
+    })
+    test('XenForo raw, inline and rich code and plain text', () => {
+        const el = parse('[code=javascript]const x = "[b]raw[/b]";\n  x++[/code]' +
+            '[icode][i]literal[/i][/icode][plain][b]plain[/b]<script>raw<\/script>[/plain]' +
+            '[code=rich][color=red][b]rich[/b][/color][/code][icode="rich"][u]inline[/u][/icode]')
+        const codes = el.querySelectorAll('code')
+        assert(codes[0].textContent === 'const x = "[b]raw[/b]";\n  x++', 'raw language block')
+        assert(codes[0].getAttribute('data-language') === 'javascript', 'language label')
+        assert(codes[1].classList.contains('inline-code') && codes[1].textContent === '[i]literal[/i]', 'literal inline code')
+        assert(!el.querySelector('script') && el.textContent.includes('[b]plain[/b]<script>raw<\/script>'), 'plain text')
+        assert(codes[2].querySelector('span b').textContent === 'rich', 'rich block formatting')
+        assert(codes[3].classList.contains('inline-code') && codes[3].querySelector('u').textContent === 'inline', 'rich inline code')
+    })
+    test('XenForo inline and block spoilers and attributed quotes', () => {
+        const el = parse('[quote="Alice, post: 123, member: 4"][spoiler=Secret][b]block[/b][/spoiler][/quote]' +
+            'before [ispoiler][color=red]inline[/color][/ispoiler] after')
+        assert(el.querySelector('.quote-author').textContent === 'Alice said:', 'quote metadata')
+        assert(el.querySelector('summary').textContent === 'Secret' && !el.querySelector('details').open, 'block spoiler')
+        const spoiler = el.querySelector('button')
+        assert(spoiler.type === 'button' && spoiler.getAttribute('aria-expanded') === 'false', 'accessible hidden inline spoiler')
+        spoiler.click()
+        assert(spoiler.classList.contains('revealed') && spoiler.getAttribute('aria-expanded') === 'true', 'revealed inline spoiler')
+        spoiler.click()
+        assert(!spoiler.classList.contains('revealed') && spoiler.getAttribute('aria-label') === 'Show spoiler', 'hidden again')
+        assert(spoiler.querySelector('span').textContent === 'inline', 'nested spoiler formatting')
+    })
+    test('XenForo YouTube media and email links reject unsafe input', () => {
+        const el = parse('[media=youtube]UvHaYK3LDYU[/media][media=youtube]bad/id[/media]' +
+            '[media=other]UvHaYK3LDYU[/media][email=user@example.com][b]Email[/b][/email]' +
+            '[email=javascript:alert(1)]unsafe[/email]')
+        assert(el.querySelectorAll('iframe').length === 1, 'only valid supported video')
+        assert(el.querySelector('iframe').src === 'https://www.youtube-nocookie.com/embed/UvHaYK3LDYU?rel=1', 'YouTube media')
+        assert(el.textContent.includes('[media=youtube]bad/id[/media]'), 'invalid video remains literal')
+        assert(el.textContent.includes('[media=other]UvHaYK3LDYU[/media]'), 'unsupported provider remains literal')
+        assert(el.querySelector('a[href]').getAttribute('href') === 'mailto:user@example.com', 'email link')
+        assert(el.querySelector('a[href] b').textContent === 'Email', 'email formatting')
+        assert(!el.querySelectorAll('a')[1].hasAttribute('href'), 'reject unsafe email')
+    })
+    test('XenForo does not silently accept MAL or forum-dependent tags', () => {
+        const text = '[yt]UvHaYK3LDYU[/yt][justify]text[/justify][pre]raw[/pre][hr]' +
+            '[attach]123[/attach][user=1]Alice[/user][gallery=media,1]Gallery[/gallery][size=150]MAL size[/size]'
+        assert(parse(text).textContent === text, 'unsupported tags stay visible')
+        localStorage.autoformat = 'true'
+        parser.input.value = '[code]"quoted"... --[/code]'
+        assert(parser.smartSymbols() === parser.input.value, 'XenForo raw text preserved')
+    })
+    test('XenForo settings and toolbar switch without modifying the draft', () => {
+        parser.setFlavor('mal')
+        parser.input.value = '[size=7]text[/size]'
+        parser.input.setSelectionRange(2, 8)
+        const documents = localStorage.documents
+        const url = location.href
+        const selector = document.getElementById('bbcode-flavor')
+        selector.value = 'xenforo'
+        selector.dispatchEvent(new Event('change'))
+        assert(parser.flavor === 'xenforo' && localStorage.bbcodeFlavor === 'xenforo', 'saved XenForo choice')
+        assert(parser.output.querySelector('span').style.fontSize === '26px', 'XenForo preview')
+        assert(parser.input.value === '[size=7]text[/size]', 'unchanged source')
+        assert(parser.input.selectionStart === 2 && parser.input.selectionEnd === 8, 'unchanged selection')
+        assert(localStorage.documents === documents && location.href === url, 'draft untouched')
+        assert(document.getElementById('preview-label').textContent === 'Preview', 'preview label unchanged')
+        assert(document.querySelector('[data-standard-only]').disabled && document.querySelector('[data-no-xenforo]').disabled, 'unsupported controls disabled')
+        const sizes = document.querySelector('select[name="size"]').options
+        assert(sizes[2].value === '5' && sizes[3].value === '7', 'XenForo toolbar sizes')
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('align', 'right')
+        assert(parser.input.value === '[right]text[/right]', 'native toolbar alignment')
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('size', sizes[2].value)
+        assert(parser.input.value === '[size=5]text[/size]' && parser.output.querySelector('span').style.fontSize === '18px', 'toolbar size rendering')
+        const source = parser.input.value
+        const originalAlert = window.alert
+        let notification
+        window.alert = message => notification = message
+        try {
+            editor.apply('align', 'justify')
+        } finally {
+            window.alert = originalAlert
+        }
+        assert(notification === 'XenForo does not support justified text.' && parser.input.value === source, 'unsupported alignment reported without editing')
+        parser.setFlavor('mal')
+        assert(!document.querySelector('[data-no-xenforo]').disabled && sizes[2].value === '150', 'MAL controls restored')
+        parser.setFlavor('standard')
+        assert(!document.querySelector('[data-standard-only]').disabled && sizes[3].value === '14', 'Jcink controls restored')
+    })
+    parser.flavor = 'phpbb'
+    parser.updateFlavor()
+    test('phpBB renders percentage sizes, quotes, links, images and literal code', () => {
+        const el = parse('[size=+150][b]large[/b][/size][quote="Alice"][i]hello[/i][/quote]' +
+            '[url=www.example.com][img]https://example.com/image.png[/img][/url]' +
+            '[email]user@example.com[/email][code=php][b]raw[/b]\n  text[/code]')
+        assert(el.querySelector('span').style.fontSize === '150%', 'percentage size')
+        assert(el.querySelector('span b').textContent === 'large', 'nested formatting')
+        assert(el.querySelector('.quote-author').textContent === 'Alice wrote:', 'quoted author')
+        assert(el.querySelector('blockquote i').textContent === 'hello', 'quote formatting')
+        assert(el.querySelector('a').getAttribute('href') === 'http://www.example.com', 'www URL')
+        assert(el.querySelector('a img').getAttribute('src') === 'https://example.com/image.png', 'linked image')
+        assert(el.querySelector('a[href^="mailto:"]').textContent === 'user@example.com', 'email link')
+        assert(el.querySelector('code').textContent === '[b]raw[/b]\n  text', 'literal code')
+    })
+    test('phpBB renders ordered and styled bullet lists, including nesting', () => {
+        const el = parse('[list=a][*]alpha[list=I][*]roman[/list][*]beta[/list]' +
+            '[list=A][*]upper[/list][list=i][*]lower[/list][list=1][*]number[/list]' +
+            '[list=circle][*]circle[/list][list=square][*]square[/list][list=disc][*]disc[/list]')
+        assert(el.querySelector('ol').style.listStyleType === 'lower-alpha', 'lower alpha')
+        assert(el.querySelector('ol li ol').style.listStyleType === 'upper-roman', 'nested upper roman')
+        assert(el.querySelectorAll('ol')[2].style.listStyleType === 'upper-alpha', 'upper alpha')
+        assert(el.querySelectorAll('ol')[3].style.listStyleType === 'lower-roman', 'lower roman')
+        assert(el.querySelectorAll('ol')[4].style.listStyleType === 'decimal', 'numbered')
+        assert(Array.from(el.querySelectorAll('ul')).map(list => list.style.listStyleType).join(',') === 'circle,square,disc', 'bullet styles')
+    })
+    test('phpBB leaves custom and invalid tags visible without interpreting them', () => {
+        const text = '[s]strike[/s][center]center[/center][spoiler]secret[/spoiler]' +
+            '[font=Arial]font[/font][table]table[/table][hr][flash=1,1]url[/flash]' +
+            '[size=0]zero[/size][size=1.5]decimal[/size][quote=Alice]text[/quote][list=bogus]text[/list]'
+        assert(parse(text).textContent === text, 'unsupported and invalid tags remain visible')
+        localStorage.autoformat = 'true'
+        parser.input.value = '[quote="Alice"]"quoted"... --[/quote]'
+        assert(parser.smartSymbols() === parser.input.value, 'quote attributes preserved')
+    })
+    test('phpBB selection preserves the draft and controls switch between flavors', () => {
+        parser.setFlavor('xenforo')
+        parser.input.value = '[size=150]text[/size]'
+        parser.input.setSelectionRange(2, 8)
+        const documents = localStorage.documents
+        const url = location.href
+        const selector = document.getElementById('bbcode-flavor')
+        selector.value = 'phpbb'
+        selector.dispatchEvent(new Event('change'))
+        assert(parser.flavor === 'phpbb' && localStorage.bbcodeFlavor === 'phpbb', 'choice persisted')
+        assert(parser.output.querySelector('span').style.fontSize === '150%', 'preview updates')
+        assert(parser.input.value === '[size=150]text[/size]' && parser.input.selectionStart === 2 && parser.input.selectionEnd === 8, 'source and selection unchanged')
+        assert(localStorage.documents === documents && location.href === url, 'draft untouched')
+        assert(document.getElementById('preview-label').textContent === 'Preview', 'preview label unchanged')
+        assert(document.querySelector('[data-no-phpbb]').disabled && document.querySelector('[data-standard-only]').disabled, 'unsupported controls disabled')
+        const sizes = document.querySelector('select[name="size"]').options
+        assert(sizes[1].value === '50' && sizes[2].value === '150' && sizes[3].value === '200', 'toolbar sizes')
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('size', sizes[2].value)
+        assert(parser.input.value === '[size=150]text[/size]' && parser.output.querySelector('span').style.fontSize === '150%', 'toolbar insertion')
+        const originalAlert = window.alert
+        let notification
+        window.alert = message => notification = message
+        try {
+            editor.apply('align', 'center')
+        } finally {
+            window.alert = originalAlert
+        }
+        assert(notification === 'This formatting is not supported by default in phpBB.' && parser.input.value === '[size=150]text[/size]', 'unsupported shortcut notified')
+        parser.setFlavor('xenforo')
+        assert(!document.querySelector('[data-no-phpbb]').disabled && sizes[2].value === '5', 'XenForo controls restored')
+        assert(document.querySelector('[data-no-xenforo][data-no-phpbb]').disabled, 'shared unsupported control stays disabled in XenForo')
+        parser.setFlavor('mal')
+        assert(!document.querySelector('[data-no-phpbb]').disabled && sizes[2].value === '150', 'MAL controls restored')
+        assert(!document.querySelector('[data-no-xenforo][data-no-phpbb]').disabled, 'shared control restored in MAL')
+        parser.setFlavor('standard')
+        assert(!document.querySelector('[data-standard-only]').disabled && sizes[3].value === '14', 'Jcink controls restored')
+    })
+    parser.flavor = 'mybb'
+    parser.updateFlavor()
+    test('MyBB named and point sizes and alignment', () => {
+        const el = parse('[align=center][size=large][b]large[/b][/size][/align]' +
+            '[size=30]points[/size][size=0]min[/size][size=99]max[/size][size=-5]negative[/size]' +
+            '[align=justify]justified[/align][size=150%]invalid[/size][center]not MyCode[/center]')
+        assert(el.querySelector('div').style.textAlign === 'center', 'center alignment')
+        assert(el.querySelector('span').style.fontSize === 'large' && el.querySelector('span b').textContent === 'large', 'named size')
+        const sizes = el.querySelectorAll('span')
+        assert(sizes[1].style.fontSize === '30pt' && sizes[2].style.fontSize === '1pt' &&
+            sizes[3].style.fontSize === '50pt' && sizes[4].style.fontSize === '1pt', 'point size and clamping')
+        assert(el.querySelectorAll('div')[1].style.textAlign === 'justify', 'justify alignment')
+        assert(el.textContent.includes('[size=150%]invalid[/size]') && el.textContent.includes('[center]not MyCode[/center]'), 'unsupported syntax literal')
+    })
+    test('MyBB quotes, code, images and lists', () => {
+        const el = parse('[quote=\'Alice\' pid=\'1\' dateline=\'946684800\'][b]quoted[/b][/quote]' +
+            '[php]<?php echo "[b]raw[/b]"; ?>[/php][code][b]raw[/b]\n x[/code]' +
+            '[img=50x40 align=right]https://example.com/image.png[/img]' +
+            '[img align=left]https://example.com/left.png[/img]' +
+            '[list=a][*]first[list=I][*]nested[/list][*]second[/list][list]plain item[/list][hr]')
+        assert(el.querySelector('.quote-author').textContent === 'Alice wrote:', 'quote attribution without metadata')
+        assert(el.querySelector('blockquote b').textContent === 'quoted', 'nested quote formatting')
+        assert(el.querySelectorAll('code')[0].textContent === '<?php echo "[b]raw[/b]"; ?>', 'literal PHP')
+        assert(el.querySelectorAll('code')[0].getAttribute('data-language') === 'PHP', 'PHP label')
+        assert(el.querySelectorAll('code')[1].textContent === '[b]raw[/b]\n x', 'literal code')
+        const images = el.querySelectorAll('img')
+        assert(images[0].width === 50 && images[0].height === 40 && images[0].style.cssFloat === 'right', 'image size and alignment')
+        assert(images[1].style.cssFloat === 'left', 'aligned image')
+        assert(el.querySelector('ol').style.listStyleType === 'lower-alpha' && el.querySelector('ol ol').style.listStyleType === 'upper-roman', 'ordered lists')
+        assert(el.querySelector('ul li').textContent === 'plain item', 'list without markers')
+        assert(el.querySelector('hr'), 'horizontal rule')
+    })
+    test('MyBB YouTube video URLs and untrusted or unsupported video remain literal', () => {
+        const el = parse('[video=youtube]https://www.youtube.com/watch?v=UvHaYK3LDYU&t=5[/video]' +
+            '[video=youtube]https://youtu.be/UvHaYK3LDYU[/video]' +
+            '[video=youtube]https://youtube.com/watch#!v=UvHaYK3LDYU[/video]' +
+            '[video=youtube]https://youtube.com/watch?v=bad[/video]' +
+            '[video=youtube]https://youtube.com.evil.example/watch?v=UvHaYK3LDYU[/video]' +
+            '[video=vimeo]https://vimeo.com/123[/video]')
+        const frames = el.querySelectorAll('iframe')
+        assert(frames.length === 3 && Array.from(frames).every(frame => frame.src === 'https://www.youtube-nocookie.com/embed/UvHaYK3LDYU'), 'valid YouTube URLs')
+        assert(el.textContent.includes('[video=youtube]https://youtube.com/watch?v=bad[/video]'), 'invalid ID preserved')
+        assert(el.textContent.includes('[video=youtube]https://youtube.com.evil.example/watch?v=UvHaYK3LDYU[/video]'), 'untrusted host preserved')
+        assert(el.textContent.includes('[video=vimeo]https://vimeo.com/123[/video]'), 'unsupported provider preserved')
+    })
+    test('MyBB unsupported MyCode stays visible and smart punctuation is not applied', () => {
+        const text = '[spoiler]secret[/spoiler][table]table[/table][img=0x40]https://example.com/a.png[/img]' +
+            '[align=evil]text[/align][list=square]text[/list][code=php]raw[/code]'
+        assert(parse(text).textContent === text, 'unsupported and invalid tags remain visible')
+        localStorage.autoformat = 'true'
+        parser.input.value = '[quote=\'Alice\' pid=\'1\']"hello"... --[/quote]'
+        assert(parser.smartSymbols() === parser.input.value, 'source preserved')
+    })
+    test('MyBB settings, toolbar, and switching preserve draft and other flavors', () => {
+        parser.setFlavor('phpbb')
+        parser.input.value = '[size=30]text[/size]'
+        parser.input.setSelectionRange(2, 8)
+        const documents = localStorage.documents
+        const url = location.href
+        const selector = document.getElementById('bbcode-flavor')
+        selector.value = 'mybb'
+        selector.dispatchEvent(new Event('change'))
+        assert(parser.flavor === 'mybb' && localStorage.bbcodeFlavor === 'mybb', 'choice persisted')
+        assert(parser.output.querySelector('span').style.fontSize === '30pt', 'preview changed')
+        assert(parser.input.value === '[size=30]text[/size]' && parser.input.selectionStart === 2 && parser.input.selectionEnd === 8, 'source and selection unchanged')
+        assert(localStorage.documents === documents && location.href === url, 'draft untouched')
+        assert(document.getElementById('preview-label').textContent === 'Preview', 'preview label unchanged')
+        assert(document.querySelector('[data-standard-only]').disabled && document.querySelector('[data-no-mybb]').disabled, 'unsupported controls disabled')
+        const sizes = document.querySelector('select[name="size"]').options
+        assert(sizes[1].value === 'small' && sizes[2].value === 'large' && sizes[3].value === 'xx-large', 'named toolbar sizes')
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('align', 'center')
+        assert(parser.input.value === '[align=center]text[/align]' && parser.output.querySelector('div').style.textAlign === 'center', 'toolbar alignment')
+        parser.input.value = 'text'
+        parser.input.setSelectionRange(0, 4)
+        editor.apply('size', sizes[2].value)
+        assert(parser.input.value === '[size=large]text[/size]' && parser.output.querySelector('span').style.fontSize === 'large', 'toolbar size')
+        const originalAlert = window.alert
+        let notification
+        window.alert = message => notification = message
+        try {
+            editor.apply('table')
+        } finally {
+            window.alert = originalAlert
+        }
+        assert(notification === 'This formatting is not supported by default in MyBB.' && parser.input.value === '[size=large]text[/size]', 'unsupported control reported')
+        parser.setFlavor('phpbb')
+        assert(document.querySelector('[data-no-phpbb][data-no-mybb]').disabled && sizes[2].value === '150', 'phpBB controls restored')
+        parser.setFlavor('xenforo')
+        assert(!document.querySelector('[data-no-phpbb][data-no-mybb]').disabled && sizes[2].value === '5', 'XenForo controls restored')
+        parser.setFlavor('mal')
+        assert(!document.querySelector('[data-no-phpbb][data-no-mybb]').disabled && sizes[2].value === '150', 'MAL controls restored')
+        parser.setFlavor('standard')
+        assert(!document.querySelector('[data-standard-only]').disabled && sizes[3].value === '14', 'Jcink controls restored')
+    })
+    document.getElementById('results').textContent = results.join('\n')
+</script>
