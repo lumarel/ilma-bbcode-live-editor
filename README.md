@@ -3,6 +3,7 @@
 
 **Current Features**
 * Live preview
+* Switchable Jcink, MyAnimeList (MAL), XenForo, phpBB, and MyBB BBCode previews
 * Sync Scrolling
 * Several Themes: Clear Sky, Sunset, Dawn, Glutton
 * Changing editor and preview font and font size
