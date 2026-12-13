@@ -83,9 +83,9 @@
                 <button onclick="editor.apply('image')" title="Image">IMG</button>
                 <button onclick="editor.apply('hr')" title="Horizontal rule">—</button>
                 <button class="fas fa-table" onclick="editor.apply('table')" title="Table"></button>
-                <button onclick="editor.apply('html')" title="HTML">DOHTML</button>
-                <button onclick="editor.apply('roll')" title="Dice Roll">ROLL</button>
-                <button onclick="editor.spoiler('spoiler')" title="Spoiler">SPOILER</button>
+                <button data-standard-only onclick="editor.apply('html')" title="HTML">DOHTML</button>
+                <button data-standard-only onclick="editor.apply('roll')" title="Dice Roll">ROLL</button>
+                <button onclick="editor.apply('spoiler')" title="Spoiler">SPOILER</button>
                 <select name="font" onchange="editor.apply('font', this.options[this.selectedIndex].value)">
                     <option value="0">Font Family</option>
                     <option value="Arial" style="font-family:Arial">Arial</option>
@@ -147,7 +147,7 @@
                 <textarea id="input">Look, [b]there[/b] are [i]words[/i]!</textarea>
             </div>
             <div id="right">
-                <div class="label">Preview</div>
+                <div id="preview-label" class="label">Preview</div>
                 <div id="output"></div>
             </div>
         </div>
@@ -171,6 +171,11 @@
                 Setting
             </div>
             <div class="modal-body">
+                <label for="bbcode-flavor">BBCode flavor</label>
+                <select id="bbcode-flavor" name="bbcode-flavor" onchange="parser.setFlavor(this.value)">
+                    <option value="standard" selected>Jcink</option>
+                    <option value="mal">MyAnimeList</option>
+                </select>
                 <label for="editor-font">Editor Font</label>
                 <select name="editor-font"
                     onchange="theme.changeFont('editor', this.options[this.selectedIndex].value)">

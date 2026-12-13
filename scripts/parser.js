@@ -121,7 +121,9 @@ const parser = {
     output: document.getElementById('output'),
     words: document.getElementById('words'),
     characters: document.getElementById('characters'),
+    flavor: localStorage.bbcodeFlavor === 'mal' ? 'mal' : 'standard',
     parse: function (text) {
+        if (parser.flavor === 'mal') return parser.parseMal(text)
         let oldp = 0
         let newp = 0
         let state = 0
@@ -293,8 +295,169 @@ const parser = {
 
         return result
     },
+    parseMal: function (text) {
+        const tags = ['b', 'i', 'u', 's', 'size', 'color', 'font', 'center', 'right', 'justify',
+            'list', '*', 'code', 'pre', 'quote', 'spoiler', 'url', 'img', 'yt', 'sub', 'sup',
+            'hr', 'table', 'tr', 'td']
+        const result = document.createDocumentFragment()
+        const stack = [{ content: result }]
+        const tokens = /\[(\/?)([a-z]+|\*)([^\]]*)\]/gi
+        let position = 0
+        let match
+        const appendText = text => {
+            if (!text) return
+            text.split('\n').forEach((line, index) => {
+                if (index) stack[stack.length - 1].content.appendChild(document.createElement('br'))
+                stack[stack.length - 1].content.appendChild(document.createTextNode(line))
+            })
+        }
+        const close = () => {
+            const frame = stack.pop()
+            stack[stack.length - 1].content.appendChild(parser.malTag(frame.tag, frame.arg, frame.content))
+        }
+        while ((match = tokens.exec(text))) {
+            appendText(text.substring(position, match.index))
+            position = tokens.lastIndex
+            const tag = match[2].toLowerCase()
+            const arg = match[3].trim()
+            if (!tags.includes(tag) || (match[1] && arg) || (arg && !/^[=\s]/.test(match[3]))) {
+                appendText(match[0])
+                continue
+            }
+            if (match[1]) {
+                if (tag === 'list' && stack[stack.length - 1].tag === '*') close()
+                if (stack[stack.length - 1].tag === tag) close()
+                else appendText(match[0])
+            } else if (tag === 'hr') {
+                stack[stack.length - 1].content.appendChild(document.createElement('hr'))
+            } else if (tag === 'code' || tag === 'pre') {
+                const end = new RegExp('\\[/' + tag + '\\]', 'gi')
+                end.lastIndex = position
+                const closing = end.exec(text)
+                if (!closing) {
+                    appendText(match[0])
+                    continue
+                }
+                const el = document.createElement(tag)
+                el.textContent = text.substring(position, closing.index)
+                stack[stack.length - 1].content.appendChild(el)
+                position = tokens.lastIndex = end.lastIndex
+            } else {
+                if (tag === '*') {
+                    if (stack[stack.length - 1].tag === '*') close()
+                    if (stack[stack.length - 1].tag !== 'list') {
+                        appendText(match[0])
+                        continue
+                    }
+                }
+                stack.push({ tag, arg, opening: match[0], content: document.createDocumentFragment() })
+            }
+        }
+        appendText(text.substring(position))
+        while (stack.length > 1) {
+            const frame = stack.pop()
+            stack[stack.length - 1].content.appendChild(document.createTextNode(frame.opening))
+            stack[stack.length - 1].content.appendChild(frame.content)
+        }
+        return result
+    },
+    malTag: function (tag, arg, content) {
+        const unquote = value => value.replace(/^(["'])([\s\S]*)\1$/, '$2')
+        const value = unquote(arg.replace(/^=/, ''))
+        let el = document.createElement(tag === '*' ? 'li' : tag === 'list' ? (value === '1' ? 'ol' : 'ul') :
+            tag === 'quote' ? 'blockquote' : tag === 'url' ? 'a' :
+            ['size', 'color', 'font'].includes(tag) ? 'span' :
+            ['center', 'right', 'justify'].includes(tag) ? 'div' :
+            tag === 'spoiler' ? 'details' : tag === 'yt' ? 'iframe' : tag)
+        if (tag === 'size' && /^\d+(?:\.\d+)?$/.test(value) && Number(value) > 0) {
+            el.style.fontSize = value + '%'
+        } else if (tag === 'color') {
+            el.style.color = value
+        } else if (tag === 'font') {
+            el.style.fontFamily = value.toLowerCase() === 'fontawesome' ? 'Font Awesome 5 Free' : value
+            if (value.toLowerCase() === 'fontawesome') el.style.fontWeight = '900'
+        } else if (['center', 'right', 'justify'].includes(tag)) {
+            el.style.textAlign = tag
+        } else if (tag === 'quote' && value) {
+            const author = document.createElement('div')
+            author.className = 'mal-quote-author'
+            author.textContent = unquote(value.replace(/\s+message=\d+$/, '')) + ' said:'
+            el.appendChild(author)
+        } else if (tag === 'spoiler') {
+            const summary = document.createElement('summary')
+            summary.textContent = value || 'Show spoiler'
+            el.appendChild(summary)
+        } else if (tag === 'url') {
+            const url = value || content.textContent
+            if (whitelist.url.test(url)) {
+                el.setAttribute('href', url)
+                el.setAttribute('rel', 'noopener noreferrer')
+            }
+        } else if (tag === 'img') {
+            const url = content.textContent.trim()
+            if (!whitelist.img.test(url)) return document.createTextNode(url)
+            el.src = url
+            el.alt = ''
+            const dimensions = /^=(\d+)x(\d+)$/i.exec(arg)
+            if (dimensions) {
+                el.width = Number(dimensions[1])
+                el.height = Number(dimensions[2])
+            }
+            const attributes = /(?:^|\s)(align|width|height|alt|title)=("[^"]*"|'[^']*'|[^\s]+)/gi
+            let attribute
+            while ((attribute = attributes.exec(arg))) {
+                const name = attribute[1].toLowerCase()
+                const value = unquote(attribute[2])
+                if (name === 'align' && ['left', 'right'].includes(value)) el.style.cssFloat = value
+                else if (['width', 'height'].includes(name) && /^\d+$/.test(value)) el.setAttribute(name, value)
+                else if (name === 'alt' || name === 'title') el.setAttribute(name, value)
+            }
+            return el
+        } else if (tag === 'yt') {
+            const id = content.textContent.trim()
+            if (!/^[\w-]{11}$/.test(id)) return document.createTextNode('[yt]' + id + '[/yt]')
+            el.src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=1'
+            el.title = 'YouTube video'
+            el.loading = 'lazy'
+            el.setAttribute('allowfullscreen', '')
+            return el
+        }
+        el.appendChild(content)
+        return el
+    },
+    updateFlavor: function () {
+        const mal = parser.flavor === 'mal'
+        document.getElementById('bbcode-flavor').value = parser.flavor
+        parser.output.classList.toggle('mal-preview', mal)
+        document.querySelectorAll('[data-standard-only]').forEach(el => el.disabled = mal)
+        const sizes = document.querySelector('select[name="size"]').options
+        const values = mal ? ['50', '150', '200'] : ['1', '7', '14']
+        values.forEach((value, index) => {
+            sizes[index + 1].value = value
+        })
+    },
+    setFlavor: function (flavor) {
+        if (!['standard', 'mal'].includes(flavor)) throw new Error('Unknown BBCode flavor: ' + flavor)
+        parser.flavor = flavor
+        localStorage.bbcodeFlavor = parser.flavor
+        parser.updateFlavor()
+        parser.preview(parser.input.value)
+    },
+    preview: function (content) {
+        const scroll = parser.output.scrollTop
+        const result = parser.parse(parser.flavor === 'mal' ? content : content.trim())
+        parser.output.innerHTML = ''
+        parser.output.appendChild(result)
+        if (parser.flavor !== 'mal') {
+            // hack for lists
+            parser.output.innerHTML = parser.output.innerHTML.replace(/<li><\/li>/g, '<li>')
+        }
+        parser.output.scrollTop = scroll
+        parser.characters.innerText = parser.output.innerText.length
+        parser.count()
+    },
     smartSymbols: function () {
-        if (localStorage.autoformat === 'true') {
+        if (parser.flavor !== 'mal' && localStorage.autoformat === 'true') {
             let str = parser.input.value.replace('--', '—').replace('...', '…')
             str = str.replace(/(^')|((([\s{\[\(>]')|([\s>]"'))(?!([^<])*?>)(?!<script[^>]*?>)(?![^<]*?<\/script>|$))/gi,
                 function ($1$2) {
@@ -357,15 +520,8 @@ const parser = {
         const selection = parser.input.selectionEnd
         const initialInput = parser.input.value.length
         const content = parser.input.value = parser.smartSymbols()
-        const result = parser.parse(content.trim())
         parser.input.selectionEnd = selection + (parser.input.value.length - initialInput)
-        parser.output.innerHTML = ''
-        parser.output.appendChild(result)
-        // hack for lists
-        parser.output.innerHTML = parser.output.innerHTML.replace(/<li><\/li>/g, '<li>');
-        const text = parser.output.innerText
-        parser.characters.innerText = text.length
-        parser.count()
+        parser.preview(content)
 
         let currDraft = drafts.find(d => d.id == id)
         drafts = drafts.filter(d => d.id != id)
@@ -390,6 +546,7 @@ const parser = {
         parser.words.innerText = _z + " word" + (_z == 1 ? "" : "s");
     },
     init: function () {
+        parser.updateFlavor()
         parser.input.oninput = parser.render
 
         let inputScrollSync = false

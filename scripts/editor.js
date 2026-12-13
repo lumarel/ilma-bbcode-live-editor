@@ -24,6 +24,10 @@ const editor = {
                 before = '[quote]'
                 after = '[/quote]'
                 break
+            case 'spoiler':
+                before = '[spoiler]'
+                after = '[/spoiler]'
+                break
             case 'list':
                 before = '[list]'
                 after = '[/list]'
@@ -75,8 +79,8 @@ const editor = {
                 after = '[/font]'
                 break
             case 'align':
-                before = `[align=${type}]`
-                after = '[/align]'
+                before = parser.flavor === 'mal' ? `[${type}]` : `[align=${type}]`
+                after = parser.flavor === 'mal' ? `[/${type}]` : '[/align]'
                 break
         }
         document.querySelectorAll('#buttons select').forEach(el => el.value = 0);
