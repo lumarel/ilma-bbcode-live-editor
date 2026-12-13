@@ -121,7 +121,7 @@ const parser = {
     output: document.getElementById('output'),
     words: document.getElementById('words'),
     characters: document.getElementById('characters'),
-    flavor: ['mal', 'xenforo'].includes(localStorage.bbcodeFlavor) ? localStorage.bbcodeFlavor : 'standard',
+    flavor: ['mal', 'xenforo', 'phpbb'].includes(localStorage.bbcodeFlavor) ? localStorage.bbcodeFlavor : 'standard',
     parse: function (text) {
         if (parser.flavor !== 'standard') return parser.parseForum(text)
         let oldp = 0
@@ -296,10 +296,10 @@ const parser = {
         return result
     },
     parseForum: function (text) {
-        const tags = ['b', 'i', 'u', 's', 'size', 'color', 'font', 'center', 'right',
-            'list', '*', 'code', 'quote', 'spoiler', 'url', 'img', 'table', 'tr', 'td',
+        const tags = ['b', 'i', 'u', 'size', 'color', 'list', '*', 'code', 'quote', 'url', 'img',
+            ...(parser.flavor === 'phpbb' ? ['email'] : ['s', 'font', 'center', 'right', 'spoiler', 'table', 'tr', 'td',
             ...(parser.flavor === 'mal' ? ['justify', 'pre', 'yt', 'sub', 'sup', 'hr'] :
-                ['left', 'email', 'media', 'ispoiler', 'icode', 'indent', 'th', 'heading', 'plain'])]
+                ['left', 'email', 'media', 'ispoiler', 'icode', 'indent', 'th', 'heading', 'plain'])])]
         const result = document.createDocumentFragment()
         const stack = [{ content: result }]
         const tokens = /\[(\/?)([a-z]+|\*)([^\]]*)\]/gi
@@ -321,7 +321,14 @@ const parser = {
             position = tokens.lastIndex
             const tag = match[2].toLowerCase()
             const arg = match[3].trim()
-            if (!tags.includes(tag) || (match[1] && arg) || (arg && !/^[=\s]/.test(match[3]))) {
+            const invalidPhpbbArg = parser.flavor === 'phpbb' && !match[1] && (
+                (tag === 'quote' && arg && !/^="[^"]+"$/.test(arg)) ||
+                (tag === 'list' && arg && !/^=(?:1|a|A|i|I|disc|circle|square)$/.test(arg)) ||
+                (tag === 'size' && (!/^=[+]?\d+$/.test(arg) || Number(arg.slice(1)) <= 0)) ||
+                (tag === 'color' && !/^=(?:#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z-]+)$/i.test(arg)) ||
+                (tag === 'code' && arg && !/^=[a-z]+$/i.test(arg)) ||
+                (['b', 'i', 'u', 'img', '*'].includes(tag) && arg))
+            if (!tags.includes(tag) || (match[1] && arg) || (arg && !/^[=\s]/.test(match[3])) || invalidPhpbbArg) {
                 appendText(match[0])
                 continue
             }
@@ -372,20 +379,27 @@ const parser = {
         const unquote = value => value.replace(/^(["'])([\s\S]*)\1$/, '$2')
         const value = unquote(arg.replace(/^=/, ''))
         const xenforo = parser.flavor === 'xenforo'
+        const phpbb = parser.flavor === 'phpbb'
         if ((tag === 'media' && value.toLowerCase() !== 'youtube') ||
             (xenforo && tag === 'size' && !/^[1-7]$/.test(value)) ||
             (tag === 'heading' && !/^[1-3]$/.test(value))) {
             return document.createTextNode('[' + tag + arg + ']' + content.textContent + '[/' + tag + ']')
         }
-        let el = document.createElement(tag === '*' ? 'li' : tag === 'list' ? (value === '1' ? 'ol' : 'ul') :
+        const ordered = phpbb ? ['1', 'a', 'A', 'i', 'I'].includes(value) : value === '1'
+        let el = document.createElement(tag === '*' ? 'li' : tag === 'list' ? (ordered ? 'ol' : 'ul') :
             tag === 'quote' ? 'blockquote' : tag === 'url' || tag === 'email' ? 'a' :
             ['size', 'color', 'font'].includes(tag) ? 'span' :
             ['left', 'center', 'right', 'justify', 'indent'].includes(tag) ? 'div' :
             tag === 'spoiler' ? 'details' : tag === 'yt' || tag === 'media' ? 'iframe' :
             tag === 'icode' ? 'code' : tag === 'ispoiler' ? 'button' :
             tag === 'heading' ? 'h' + (Number(value) + 1) : tag)
-        if (tag === 'size' && /^\d+(?:\.\d+)?$/.test(value) && Number(value) > 0) {
-            el.style.fontSize = xenforo ? [9, 10, 12, 15, 18, 22, 26][Number(value) - 1] + 'px' : value + '%'
+        if (tag === 'list' && phpbb && value) {
+            const styles = { '1': 'decimal', a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman',
+                disc: 'disc', circle: 'circle', square: 'square' }
+            el.style.listStyleType = styles[value]
+        } else if (tag === 'size' && /^\+?\d+(?:\.\d+)?$/.test(value) && Number(value) > 0) {
+            el.style.fontSize = xenforo ? [9, 10, 12, 15, 18, 22, 26][Number(value) - 1] + 'px' :
+                (phpbb ? Number(value) : value) + '%'
         } else if (tag === 'color') {
             el.style.color = value
         } else if (tag === 'font') {
@@ -413,14 +427,15 @@ const parser = {
             const author = document.createElement('div')
             author.className = 'quote-author'
             author.textContent = unquote(xenforo ? value.split(/,\s*(?:post|member):/)[0] :
-                value.replace(/\s+message=\d+$/, '')) + ' said:'
+                phpbb ? value : value.replace(/\s+message=\d+$/, '')) + (phpbb ? ' wrote:' : ' said:')
             el.appendChild(author)
         } else if (tag === 'spoiler') {
             const summary = document.createElement('summary')
             summary.textContent = value || 'Show spoiler'
             el.appendChild(summary)
         } else if (tag === 'url') {
-            const url = value || content.textContent
+            let url = value || content.textContent
+            if (phpbb && /^www\.[^\s/]+/i.test(url)) url = 'http://' + url
             if (whitelist.url.test(url)) {
                 el.setAttribute('href', url)
                 el.setAttribute('rel', 'noopener noreferrer')
@@ -463,19 +478,23 @@ const parser = {
     updateFlavor: function () {
         const mal = parser.flavor === 'mal'
         const xenforo = parser.flavor === 'xenforo'
+        const phpbb = parser.flavor === 'phpbb'
         document.getElementById('bbcode-flavor').value = parser.flavor
         parser.output.classList.toggle('mal-preview', mal)
         parser.output.classList.toggle('xenforo-preview', xenforo)
+        parser.output.classList.toggle('phpbb-preview', phpbb)
         document.querySelectorAll('[data-standard-only]').forEach(el => el.disabled = parser.flavor !== 'standard')
-        document.querySelectorAll('[data-no-xenforo]').forEach(el => el.disabled = xenforo)
+        document.querySelectorAll('[data-no-xenforo], [data-no-phpbb]').forEach(el => {
+            el.disabled = (xenforo && el.hasAttribute('data-no-xenforo')) || (phpbb && el.hasAttribute('data-no-phpbb'))
+        })
         const sizes = document.querySelector('select[name="size"]').options
-        const values = mal ? ['50', '150', '200'] : xenforo ? ['1', '5', '7'] : ['1', '7', '14']
+        const values = mal || phpbb ? ['50', '150', '200'] : xenforo ? ['1', '5', '7'] : ['1', '7', '14']
         values.forEach((value, index) => {
             sizes[index + 1].value = value
         })
     },
     setFlavor: function (flavor) {
-        if (!['standard', 'mal', 'xenforo'].includes(flavor)) throw new Error('Unknown BBCode flavor: ' + flavor)
+        if (!['standard', 'mal', 'xenforo', 'phpbb'].includes(flavor)) throw new Error('Unknown BBCode flavor: ' + flavor)
         parser.flavor = flavor
         localStorage.bbcodeFlavor = parser.flavor
         parser.updateFlavor()

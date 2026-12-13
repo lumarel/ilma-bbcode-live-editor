@@ -1,6 +1,10 @@
 const editor = {
     file: document.getElementById('file'),
     apply: function (code, type = null) {
+        if (parser.flavor === 'phpbb' && ['align', 'strike', 'hr', 'table', 'spoiler', 'font', 'html', 'roll'].includes(code)) {
+            alert('This formatting is not supported by default in phpBB.')
+            return
+        }
         if (parser.flavor === 'xenforo' && code === 'align' && type === 'justify') {
             alert('XenForo does not support justified text.')
             return

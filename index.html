@@ -69,11 +69,11 @@
                     title="Bold">Save</button>
                 <button class="fas fa-bold" onclick="editor.apply('bold')" title="Bold"></button>
                 <button class="fas fa-italic" onclick="editor.apply('italic')" title="Italic"></button>
-                <button class="fas fa-strikethrough" onclick="editor.apply('strike')" title="Strikethrough"></button>
+                <button data-no-phpbb class="fas fa-strikethrough" onclick="editor.apply('strike')" title="Strikethrough"></button>
                 <button class="fas fa-underline" onclick="editor.apply('underline')" title="Underline"></button>
-                <button class="fas fa-align-center" onclick="editor.apply('align', 'center')" title="Center"></button>
-                <button class="fas fa-align-right" onclick="editor.apply('align', 'right')" title="Right"></button>
-                <button data-no-xenforo class="fas fa-align-justify" onclick="editor.apply('align', 'justify')"
+                <button data-no-phpbb class="fas fa-align-center" onclick="editor.apply('align', 'center')" title="Center"></button>
+                <button data-no-phpbb class="fas fa-align-right" onclick="editor.apply('align', 'right')" title="Right"></button>
+                <button data-no-xenforo data-no-phpbb class="fas fa-align-justify" onclick="editor.apply('align', 'justify')"
                     title="Justify"></button>
                 <button class="fas fa-list" onclick="editor.apply('list')" title="List Opener"></button>
                 <button onclick="editor.apply('li')" title="List Points">●</button>
@@ -81,12 +81,12 @@
                 <button class="fas fa-code" onclick="editor.apply('code')" title="Code"></button>
                 <button class="fas fa-link" onclick="editor.apply('link')" title="Link"></button>
                 <button onclick="editor.apply('image')" title="Image">IMG</button>
-                <button data-no-xenforo onclick="editor.apply('hr')" title="Horizontal rule">—</button>
-                <button class="fas fa-table" onclick="editor.apply('table')" title="Table"></button>
+                <button data-no-xenforo data-no-phpbb onclick="editor.apply('hr')" title="Horizontal rule">—</button>
+                <button data-no-phpbb class="fas fa-table" onclick="editor.apply('table')" title="Table"></button>
                 <button data-standard-only onclick="editor.apply('html')" title="HTML">DOHTML</button>
                 <button data-standard-only onclick="editor.apply('roll')" title="Dice Roll">ROLL</button>
-                <button onclick="editor.apply('spoiler')" title="Spoiler">SPOILER</button>
-                <select name="font" onchange="editor.apply('font', this.options[this.selectedIndex].value)">
+                <button data-no-phpbb onclick="editor.apply('spoiler')" title="Spoiler">SPOILER</button>
+                <select data-no-phpbb name="font" onchange="editor.apply('font', this.options[this.selectedIndex].value)">
                     <option value="0">Font Family</option>
                     <option value="Arial" style="font-family:Arial">Arial</option>
                     <option value="Times" style="font-family:Times">Times</option>
@@ -176,6 +176,7 @@
                     <option value="standard" selected>Jcink</option>
                     <option value="mal">MyAnimeList</option>
                     <option value="xenforo">XenForo</option>
+                    <option value="phpbb">phpBB</option>
                 </select>
                 <label for="editor-font">Editor Font</label>
                 <select name="editor-font"
