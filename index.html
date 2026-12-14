@@ -150,7 +150,11 @@
                 aria-controls="left" aria-valuemin="10" aria-valuemax="90" aria-valuenow="50" tabindex="0"
                 title="Drag to resize; double-click to reset"></div>
             <div id="right">
-                <div id="preview-label" class="label">Preview</div>
+                <div id="preview-header">
+                    <div id="preview-label" class="label">Preview</div>
+                    <button id="mal-size-toggle" type="button" aria-label="MAL size" aria-pressed="false" aria-controls="output"
+                        title="Toggle the 11px MAL-style preview size" onclick="parser.toggleMalSize()" hidden>MAL size: off</button>
+                </div>
                 <div id="output"></div>
             </div>
         </div>

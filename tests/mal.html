@@ -10,6 +10,7 @@
     <option value="mybb">MyBB</option>
 </select>
 <div id="preview-label">Preview</div>
+<button id="mal-size-toggle" type="button" aria-label="MAL size" aria-pressed="false" onclick="parser.toggleMalSize()" hidden>MAL size: off</button>
 <div id="buttons">
     <button data-standard-only></button>
     <button data-no-xenforo></button>
@@ -63,6 +64,38 @@
         assert(el.querySelector('span').style.fontSize === '150%', 'percentage size')
         assert(el.querySelector('b b').textContent === 'inner', 'same-tag nesting')
         assert(el.lastElementChild.style.textAlign === 'justify', 'justify')
+    })
+    test('MAL size toggle preserves the editor and other flavors', () => {
+        const previous = localStorage.getItem('malSize')
+        const button = document.getElementById('mal-size-toggle')
+        try {
+            localStorage.malSize = 'false'
+            parser.input.value = '[size=50]text[/size]'
+            parser.input.style.fontSize = '19px'
+            parser.output.style.fontSize = '19px'
+            parser.setFlavor('mal')
+            parser.input.setSelectionRange(2, 8)
+            button.click()
+            assert(!button.hidden && button.textContent === 'MAL size: on' && button.getAttribute('aria-pressed') === 'true' &&
+                parser.output.classList.contains('mal-size') && localStorage.malSize === 'true', 'toggle enabled and saved')
+            assert(parser.input.value === '[size=50]text[/size]' && parser.input.selectionStart === 2 &&
+                parser.input.selectionEnd === 8 && parser.input.style.fontSize === '19px', 'editor unchanged')
+            parser.setFlavor('phpbb')
+            assert(button.hidden && !parser.output.classList.contains('mal-size') &&
+                parser.output.style.fontSize === '19px', 'other flavors unaffected')
+            parser.setFlavor('mal')
+            assert(!button.hidden && button.getAttribute('aria-pressed') === 'true' &&
+                parser.output.classList.contains('mal-size'), 'MAL preference restored')
+            button.click()
+            assert(button.textContent === 'MAL size: off' && button.getAttribute('aria-pressed') === 'false' &&
+                !parser.output.classList.contains('mal-size') && parser.output.style.fontSize === '19px', 'toggle restores preview size')
+        } finally {
+            if (previous === null) localStorage.removeItem('malSize')
+            else localStorage.setItem('malSize', previous)
+            parser.input.style.fontSize = ''
+            parser.output.style.fontSize = ''
+            parser.setFlavor('mal')
+        }
     })
     test('Numbered and nested lists close items implicitly', () => {
         const el = parse('[list=1][*]one[list][*]nested[/list][*][i]two[/i][/list]')

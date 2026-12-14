@@ -524,6 +524,12 @@ const parser = {
         parser.output.classList.toggle('xenforo-preview', xenforo)
         parser.output.classList.toggle('phpbb-preview', phpbb)
         parser.output.classList.toggle('mybb-preview', mybb)
+        const malSize = localStorage.malSize === 'true'
+        const malSizeToggle = document.getElementById('mal-size-toggle')
+        malSizeToggle.hidden = !mal
+        malSizeToggle.setAttribute('aria-pressed', String(malSize))
+        malSizeToggle.textContent = 'MAL size: ' + (malSize ? 'on' : 'off')
+        parser.output.classList.toggle('mal-size', mal && malSize)
         document.querySelectorAll('[data-standard-only]').forEach(el => el.disabled = parser.flavor !== 'standard')
         document.querySelectorAll('[data-no-xenforo], [data-no-phpbb], [data-no-mybb]').forEach(el => {
             el.disabled = (xenforo && el.hasAttribute('data-no-xenforo')) ||
@@ -535,6 +541,10 @@ const parser = {
         values.forEach((value, index) => {
             sizes[index + 1].value = value
         })
+    },
+    toggleMalSize: function () {
+        localStorage.malSize = String(localStorage.malSize !== 'true')
+        parser.updateFlavor()
     },
     setFlavor: function (flavor) {
         if (!['standard', 'mal', 'xenforo', 'phpbb', 'mybb'].includes(flavor)) throw new Error('Unknown BBCode flavor: ' + flavor)

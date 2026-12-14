@@ -21,6 +21,8 @@ Open **Settings** and choose **BBCode flavor**: **Jcink** (default), **MyAnimeLi
 
 The MAL preview supports the tags in [MAL's BBCode guide](https://myanimelist.net/info.php?go=bbcode), including nested formatting, numbered lists, attributed quotes, collapsible named spoilers, image dimensions/alignment, YouTube IDs, and literal code/preformatted blocks. Unsupported tags remain visible as text. Smart punctuation is not applied in MAL mode so that raw text and quoted attributes remain intact. This is a local approximation of MAL rendering, not a guarantee of identical styling or support in every MAL field.
 
+In MAL mode, the **MAL size** button beside Preview shows whether the 11px preview base size is on or off. Turn it off to restore the normal preview size. The choice is remembered and does not change the editor, other flavors, or the BBCode; percentage sizes scale from the preview base.
+
 YouTube embeds use `https://www.youtube-nocookie.com/embed/VIDEO_ID?rel=1`, matching the rendered video in [MAL's BBCode reference thread](https://myanimelist.net/forum/?topicid=398237).
 
 The **XenForo** preview follows its [default BBCode reference](https://xenforo.com/community/help/bb-codes/): sizes 1-7, left/center/right alignment, quotes, block and clickable inline spoilers, literal and rich code/inline code, plain text, indentation, headings, tables with headers, email links, and `[media=youtube]VIDEO_ID[/media]`. The size buttons insert 1, 5, and 7. Justify and horizontal-rule controls are disabled. Smart punctuation is not applied in XenForo mode. Code language names are displayed, but syntax highlighting is not provided.
