@@ -487,5 +487,42 @@
         assert(splitter.getAttribute('aria-valuenow') === '50', 'accessible value resets')
         assert(container.style.getPropertyValue('--editor-share') === '0.5', 'pane share resets')
     })
+    const styleFixture = document.createElement('iframe')
+    styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less">' +
+        '<script src="../scripts/less.min.js"><\/script>' +
+        '<div id="container"><div id="editor"><div id="right"><div id="output">first<br>second</div></div></div></div>'
+    styleFixture.onload = async () => {
+        try {
+            await styleFixture.contentWindow.less.pageLoadFinished
+            test('MAL size uses compact line spacing without affecting other previews', () => {
+                const doc = styleFixture.contentDocument
+                const output = doc.getElementById('output')
+                const lineGap = () => {
+                    const first = doc.createRange()
+                    const second = doc.createRange()
+                    first.selectNodeContents(output.firstChild)
+                    second.selectNodeContents(output.lastChild)
+                    return second.getBoundingClientRect().top - first.getBoundingClientRect().top
+                }
+                const originalGap = lineGap()
+                output.className = 'mal-preview mal-size'
+                assert(getComputedStyle(output).fontSize === '11px' && getComputedStyle(output).lineHeight === 'normal',
+                    'MAL size and normal line height')
+                assert(lineGap() < originalGap * 0.75, 'MAL lines are more compact')
+                output.className = 'mal-preview'
+                assert(Math.abs(lineGap() - originalGap) < 0.1, 'turning off MAL size restores line spacing')
+                output.className = 'phpbb-preview mal-size'
+                assert(Math.abs(lineGap() - originalGap) < 0.1, 'other flavors keep their line spacing')
+            })
+        } catch (error) {
+            results.push('FAIL: Loading preview styles: ' + error.message)
+            console.error(error)
+        } finally {
+            document.getElementById('results').textContent = results.join('\n')
+            styleFixture.remove()
+        }
+    }
     document.getElementById('results').textContent = results.join('\n')
+    document.body.appendChild(styleFixture)
 </script>
