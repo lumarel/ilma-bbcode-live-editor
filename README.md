@@ -37,6 +37,8 @@ MyBB forum settings can disable tags and alter templates. Attachments, other vid
 
 For focused browser tests of all flavors, serve the repository locally (for example, `python3 -m http.server 8000`) and open `http://localhost:8000/tests/mal.html`. Tests run on that origin's local storage; use a separate port from your normal editor.
 
+When changing `css/style.less`, increment the stylesheet's `v` query in `index.html`, `sw.js`, and `tests/mal.html` along with the service worker cache version. This prevents older cached styles from being used with newer page markup.
+
 To run locally and enable cloud/firebase, add your own configuration on `firebase.js`. On your firebase project, create a database on firestore and create document named 'documents'.
 
 ```const firebaseConfig = {

@@ -489,12 +489,23 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=14">' +
         '<script src="../scripts/less.min.js"><\/script>' +
-        '<div id="container"><div id="editor"><div id="right"><div id="output">first<br>second</div></div></div></div>'
+        '<div id="container"><div id="editor"><div id="right">' +
+        '<div id="preview-header"><div id="preview-label" class="label">Preview</div>' +
+        '<button id="mal-size-toggle">MAL size: off</button></div>' +
+        '<div id="output">first<br>second</div></div></div></div>'
     styleFixture.onload = async () => {
         try {
             await styleFixture.contentWindow.less.pageLoadFinished
+            test('MAL size button appears beside the preview label', () => {
+                const doc = styleFixture.contentDocument
+                const header = doc.getElementById('preview-header')
+                const label = doc.getElementById('preview-label').getBoundingClientRect()
+                const button = doc.getElementById('mal-size-toggle').getBoundingClientRect()
+                assert(getComputedStyle(header).display === 'flex' && button.left >= label.right &&
+                    button.top < label.bottom && button.bottom > label.top, 'button is alongside the label')
+            })
             test('MAL size uses compact line spacing without affecting other previews', () => {
                 const doc = styleFixture.contentDocument
                 const output = doc.getElementById('output')
