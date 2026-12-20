@@ -136,6 +136,8 @@
         assert(el.querySelector('summary').textContent === 'big secret', 'spoiler name')
         assert(!el.querySelector('details').open, 'spoiler starts closed')
         assert(el.querySelector('details b').textContent === 'hidden', 'spoiler formatting')
+        assert(parse('[spoiler]hidden[/spoiler]').querySelector('summary').textContent === 'spoiler',
+            'unnamed spoiler has a label')
     })
     test('Images, safe links and YouTube IDs', () => {
         const el = parse('[img align=right width=100 height=80 alt="a picture"]https://example.com/a.png[/img]' +
@@ -516,7 +518,7 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=16">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=17">' +
         '<script src="../scripts/less.min.js"><\/script>' +
         '<div id="container"><div id="editor"><div id="right">' +
         '<div id="preview-header"><div id="preview-label" class="label">Preview</div>' +
@@ -546,7 +548,8 @@
                 }
                 const originalGap = lineGap()
                 output.className = 'mal-preview mal-size'
-                assert(getComputedStyle(output).fontSize === '11px' && getComputedStyle(output).lineHeight === 'normal',
+                assert(getComputedStyle(output).fontSize === '11px' && getComputedStyle(output).lineHeight === 'normal' &&
+                    getComputedStyle(output).fontFamily.startsWith('Verdana'),
                     'MAL size and normal line height')
                 assert(lineGap() < originalGap * 0.75, 'MAL lines are more compact')
                 output.className = 'mal-preview'
@@ -569,6 +572,33 @@
                 assert(content.getBoundingClientRect().width === 940, 'turning off MAL size restores fluid width')
                 output.className = 'phpbb-preview mal-size'
                 assert(content.getBoundingClientRect().width === 940, 'other flavors keep fluid width')
+            })
+            test('MAL spoiler buttons do not indent nested content', () => {
+                const doc = styleFixture.contentDocument
+                const output = doc.getElementById('output')
+                output.className = 'mal-preview mal-size'
+                output.firstElementChild.innerHTML =
+                    '<details><summary>my gift~</summary>text<details><summary>more!!</summary>nested</details></details>'
+                const details = output.querySelector('details')
+                const summary = details.querySelector('summary')
+                const style = getComputedStyle(details)
+                assert(style.borderWidth === '0px' && style.paddingLeft === '0px' && style.marginTop === '0px',
+                    'spoiler has no border, padding, or margin')
+                assert(getComputedStyle(summary, '::before').content === '"Show "', 'closed spoiler label')
+                summary.click()
+                assert(details.open, 'spoiler opens when clicked')
+                assert(getComputedStyle(summary, '::before').content === '"Hide "', 'open spoiler label')
+                const text = doc.createRange()
+                text.selectNode(details.childNodes[1])
+                assert(text.getBoundingClientRect().top >= summary.getBoundingClientRect().bottom,
+                    'spoiler content starts below the button')
+                const nested = details.querySelector('details')
+                assert(nested.getBoundingClientRect().left === details.getBoundingClientRect().left,
+                    'nested spoiler does not indent')
+                summary.click()
+                assert(!details.open, 'spoiler closes when clicked again')
+                output.className = 'xenforo-preview'
+                assert(getComputedStyle(details).paddingLeft === '10px', 'other flavors retain spoiler styling')
             })
         } catch (error) {
             results.push('FAIL: Loading preview styles: ' + error.message)

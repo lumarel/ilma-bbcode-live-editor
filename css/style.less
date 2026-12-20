@@ -367,6 +367,7 @@ button {
 
             &.mal-preview.mal-size {
                 font-size: 11px !important;
+                font-family: Verdana, Arial, sans-serif;
                 line-height: normal;
 
                 > .mal-preview-content {
@@ -411,6 +412,41 @@ button {
                     width: 560px;
                     max-width: 100%;
                     height: 315px;
+                }
+            }
+
+            &.mal-preview {
+                details {
+                    border: 0;
+                    padding: 0;
+                    margin: 0;
+                }
+
+                summary {
+                    display: table;
+                    list-style: none;
+                    padding: 6px 12px;
+                    border-radius: 4px;
+                    background: var(--color-2);
+                    color: var(--color-1);
+                    font: normal 11px/1 Verdana, Arial, sans-serif;
+
+                    &::before {
+                        content: 'Show ';
+                    }
+
+                    &::-webkit-details-marker {
+                        display: none;
+                    }
+
+                    &:focus-visible {
+                        outline: 2px solid var(--color-3);
+                        outline-offset: 2px;
+                    }
+                }
+
+                details[open] > summary::before {
+                    content: 'Hide ';
                 }
             }
 

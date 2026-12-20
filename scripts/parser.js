@@ -447,7 +447,7 @@ const parser = {
             el.appendChild(author)
         } else if (tag === 'spoiler') {
             const summary = document.createElement('summary')
-            summary.textContent = value || 'Show spoiler'
+            summary.textContent = value || (parser.flavor === 'mal' ? 'spoiler' : 'Show spoiler')
             el.appendChild(summary)
         } else if (tag === 'url') {
             let url = value || content.textContent

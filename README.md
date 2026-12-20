@@ -21,7 +21,7 @@ Open **Settings** and choose **BBCode flavor**: **Jcink** (default), **MyAnimeLi
 
 The MAL preview supports the tags in [MAL's BBCode guide](https://myanimelist.net/info.php?go=bbcode), including nested formatting, numbered lists, attributed quotes, collapsible named spoilers, image dimensions/alignment, YouTube IDs, and literal code/preformatted blocks. Unsupported tags remain visible as text. Smart punctuation is not applied in MAL mode so that raw text and quoted attributes remain intact. This is a local approximation of MAL rendering, not a guarantee of identical styling or support in every MAL field.
 
-In MAL mode, the **MAL size** button beside Preview toggles an 11px preview base size, normal line spacing, and an 876px text width matching MAL forum posts. Narrower preview panes scroll horizontally. Turn it off to restore the usual preview size and spacing. The choice is remembered and does not change the editor, other flavors, or the BBCode; percentage sizes scale from the preview base. Private message widths have not been verified.
+In MAL mode, the **MAL size** button beside Preview toggles an 11px Verdana preview base, normal line spacing, and an 876px text width matching MAL forum posts. Narrower preview panes scroll horizontally. Turn it off to restore the usual preview size and spacing. The choice is remembered and does not change the editor, other flavors, or the BBCode; percentage sizes scale from the preview base. Private message widths have not been verified.
 
 YouTube embeds use `https://www.youtube-nocookie.com/embed/VIDEO_ID?rel=1`, matching the rendered video in [MAL's BBCode reference thread](https://myanimelist.net/forum/?topicid=398237).
 
