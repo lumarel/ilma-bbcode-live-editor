@@ -131,6 +131,12 @@
         assert(el.querySelector('a[href] b').textContent === 'safe', 'formatted link')
         assert(el.querySelector('iframe').src === 'https://www.youtube-nocookie.com/embed/UvHaYK3LDYU?rel=1', 'MAL video embed URL')
     })
+    test('MAL displays a spaced URL tag literally while preserving nested formatting', () => {
+        const el = parse('[url= https://myanimelist.net/anime/41457][b]Eighty Six[/b][/url]')
+        assert(el.textContent === '[url= https://myanimelist.net/anime/41457]Eighty Six[/url]', 'literal URL tags')
+        assert(el.querySelector('b').textContent === 'Eighty Six', 'nested bold text')
+        assert(!el.querySelector('a'), 'no link')
+    })
     test('Unknown and incomplete tags remain visible', () => {
         assert(parse('[roll]1d6[/roll][dohtml]<b>raw</b>[/dohtml]').textContent ===
             '[roll]1d6[/roll][dohtml]<b>raw</b>[/dohtml]', 'unsupported tags')
