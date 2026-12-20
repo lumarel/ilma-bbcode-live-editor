@@ -518,15 +518,17 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=17">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=18">' +
         '<script src="../scripts/less.min.js"><\/script>' +
         '<div id="container"><div id="editor"><div id="right">' +
         '<div id="preview-header"><div id="preview-label" class="label">Preview</div>' +
         '<button id="mal-size-toggle">MAL size: off</button></div>' +
         '<div id="output"><div class="mal-preview-content">first<br>second</div></div></div></div></div>'
     styleFixture.onload = async () => {
+        let previewScrollbarObserver
         try {
             await styleFixture.contentWindow.less.pageLoadFinished
+            previewScrollbarObserver = observePreviewScrollbar(styleFixture.contentDocument.getElementById('output'))
             test('MAL size button appears beside the preview label', () => {
                 const doc = styleFixture.contentDocument
                 const header = doc.getElementById('preview-header')
@@ -600,10 +602,29 @@
                 output.className = 'xenforo-preview'
                 assert(getComputedStyle(details).paddingLeft === '10px', 'other flavors retain spoiler styling')
             })
+            test('Preview scrollbar does not change text width', () => {
+                const doc = styleFixture.contentDocument
+                const output = doc.getElementById('output')
+                const content = output.firstElementChild
+                output.className = 'mal-preview'
+                output.style.width = '500px'
+                output.style.height = '100px'
+                content.innerHTML = '<details><summary>spoiler</summary>' + Array(30).fill('line').join('<br>') + '</details>'
+                const details = content.querySelector('details')
+                const width = content.getBoundingClientRect().width
+                assert(width === output.offsetWidth - 60, 'scrollbar occupies the existing padding')
+                assert(output.scrollHeight === output.clientHeight, 'closed spoiler fits')
+                details.open = true
+                assert(output.scrollHeight > output.clientHeight, 'long content overflows')
+                assert(content.getBoundingClientRect().width === width, 'overflow does not change text width')
+                output.scrollTop = 50
+                assert(output.scrollTop > 0, 'preview remains scrollable')
+            })
         } catch (error) {
             results.push('FAIL: Loading preview styles: ' + error.message)
             console.error(error)
         } finally {
+            if (previewScrollbarObserver) previewScrollbarObserver.disconnect()
             document.getElementById('results').textContent = results.join('\n')
             styleFixture.remove()
         }

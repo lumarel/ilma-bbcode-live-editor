@@ -361,9 +361,15 @@ button {
 
         #output {
             padding: 30px;
+            padding-right: calc(30px - var(--preview-scrollbar-width, 0px));
             height: 100%;
             font-family: 'Noto Sans', sans-serif;
             overflow: auto;
+            scrollbar-gutter: stable;
+
+            @supports not (scrollbar-gutter: stable) {
+                overflow-y: scroll;
+            }
 
             &.mal-preview.mal-size {
                 font-size: 11px !important;

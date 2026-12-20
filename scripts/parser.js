@@ -116,11 +116,25 @@ const tagInfo = [
     ['ul']
 ]
 
+function observePreviewScrollbar(output) {
+    const update = () => {
+        const width = Math.max(0, Math.min(30, output.offsetWidth - output.clientWidth)) + 'px'
+        if (output.style.getPropertyValue('--preview-scrollbar-width') !== width) {
+            output.style.setProperty('--preview-scrollbar-width', width)
+        }
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(output)
+    update()
+    return observer
+}
+
 const parser = {
     input: document.getElementById('input'),
     output: document.getElementById('output'),
     words: document.getElementById('words'),
     characters: document.getElementById('characters'),
+    previewScrollbarObserver: null,
     flavor: ['mal', 'xenforo', 'phpbb', 'mybb'].includes(localStorage.bbcodeFlavor) ? localStorage.bbcodeFlavor : 'standard',
     parse: function (text) {
         if (parser.flavor !== 'standard') return parser.parseForum(text)
@@ -673,6 +687,7 @@ const parser = {
     init: function () {
         parser.updateFlavor()
         parser.input.oninput = parser.render
+        if (!parser.previewScrollbarObserver) parser.previewScrollbarObserver = observePreviewScrollbar(parser.output)
 
         let inputScrollSync = false
         let outputScrollSync = false

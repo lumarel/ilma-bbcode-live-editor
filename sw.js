@@ -4,7 +4,7 @@
 /* A version number is useful when updating the worker logic,
    allowing you to remove outdated cache entries during the update.
 */
-const version = '17';
+const version = '18';
 
 /* These resources will be downloaded and cached by the service worker
    during the installation process. If any resource fails to be downloaded,
@@ -14,7 +14,7 @@ const offlineFundamentals = [
   '',
   'css/fa.css',
   'css/fonts.css',
-  'css/style.less?v=17',
+  'css/style.less?v=18',
   'scripts/editor.js',
   'scripts/less.min.js',
   'scripts/modal.js',

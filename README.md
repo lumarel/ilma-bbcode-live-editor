@@ -23,6 +23,8 @@ The MAL preview supports the tags in [MAL's BBCode guide](https://myanimelist.ne
 
 In MAL mode, the **MAL size** button beside Preview toggles an 11px Verdana preview base, normal line spacing, and an 876px text width matching MAL forum posts. Narrower preview panes scroll horizontally. Turn it off to restore the usual preview size and spacing. The choice is remembered and does not change the editor, other flavors, or the BBCode; percentage sizes scale from the preview base. Private message widths have not been verified.
 
+The preview's vertical scrollbar uses its existing right-hand padding so appearing or disappearing does not change text wrapping.
+
 YouTube embeds use `https://www.youtube-nocookie.com/embed/VIDEO_ID?rel=1`, matching the rendered video in [MAL's BBCode reference thread](https://myanimelist.net/forum/?topicid=398237).
 
 The **XenForo** preview follows its [default BBCode reference](https://xenforo.com/community/help/bb-codes/): sizes 1-7, left/center/right alignment, quotes, block and clickable inline spoilers, literal and rich code/inline code, plain text, indentation, headings, tables with headers, email links, and `[media=youtube]VIDEO_ID[/media]`. The size buttons insert 1, 5, and 7. Justify and horizontal-rule controls are disabled. Smart punctuation is not applied in XenForo mode. Code language names are displayed, but syntax highlighting is not provided.
