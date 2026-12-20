@@ -561,14 +561,23 @@ const parser = {
     },
     preview: function (content) {
         const scroll = parser.output.scrollTop
+        const horizontalScroll = parser.output.scrollLeft
         const result = parser.parse(parser.flavor !== 'standard' ? content : content.trim())
         parser.output.innerHTML = ''
-        parser.output.appendChild(result)
+        if (parser.flavor === 'mal') {
+            const wrapper = document.createElement('div')
+            wrapper.className = 'mal-preview-content'
+            wrapper.appendChild(result)
+            parser.output.appendChild(wrapper)
+        } else {
+            parser.output.appendChild(result)
+        }
         if (parser.flavor === 'standard') {
             // hack for lists
             parser.output.innerHTML = parser.output.innerHTML.replace(/<li><\/li>/g, '<li>')
         }
         parser.output.scrollTop = scroll
+        parser.output.scrollLeft = horizontalScroll
         parser.characters.innerText = parser.output.innerText.length
         parser.count()
     },

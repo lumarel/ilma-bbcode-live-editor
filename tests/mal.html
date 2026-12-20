@@ -78,6 +78,7 @@
             button.click()
             assert(!button.hidden && button.textContent === 'MAL size: on' && button.getAttribute('aria-pressed') === 'true' &&
                 parser.output.classList.contains('mal-size') && localStorage.malSize === 'true', 'toggle enabled and saved')
+            assert(parser.output.querySelector('.mal-preview-content span').textContent === 'text', 'MAL content is wrapped')
             assert(parser.input.value === '[size=50]text[/size]' && parser.input.selectionStart === 2 &&
                 parser.input.selectionEnd === 8 && parser.input.style.fontSize === '19px', 'editor unchanged')
             parser.setFlavor('phpbb')
@@ -95,6 +96,24 @@
             parser.input.style.fontSize = ''
             parser.output.style.fontSize = ''
             parser.setFlavor('mal')
+        }
+    })
+    test('MAL preview preserves both scroll positions when updated', () => {
+        const previousStyle = parser.output.style.cssText
+        const text = Array(30).fill('x'.repeat(200)).join('\n')
+        try {
+            parser.output.style.cssText = 'width:100px;height:40px;overflow:auto'
+            parser.preview(text)
+            parser.output.scrollTop = 100
+            parser.output.scrollLeft = 100
+            const top = parser.output.scrollTop
+            const left = parser.output.scrollLeft
+            assert(top > 0 && left > 0, 'preview can scroll in both directions')
+            parser.preview(text + '\nextra')
+            assert(parser.output.scrollTop === top && parser.output.scrollLeft === left, 'scroll positions preserved')
+        } finally {
+            parser.output.style.cssText = previousStyle
+            parser.preview(parser.input.value)
         }
     })
     test('Numbered and nested lists close items implicitly', () => {
@@ -497,12 +516,12 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=14">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=16">' +
         '<script src="../scripts/less.min.js"><\/script>' +
         '<div id="container"><div id="editor"><div id="right">' +
         '<div id="preview-header"><div id="preview-label" class="label">Preview</div>' +
         '<button id="mal-size-toggle">MAL size: off</button></div>' +
-        '<div id="output">first<br>second</div></div></div></div>'
+        '<div id="output"><div class="mal-preview-content">first<br>second</div></div></div></div></div>'
     styleFixture.onload = async () => {
         try {
             await styleFixture.contentWindow.less.pageLoadFinished
@@ -517,11 +536,12 @@
             test('MAL size uses compact line spacing without affecting other previews', () => {
                 const doc = styleFixture.contentDocument
                 const output = doc.getElementById('output')
+                const content = output.firstElementChild
                 const lineGap = () => {
                     const first = doc.createRange()
                     const second = doc.createRange()
-                    first.selectNodeContents(output.firstChild)
-                    second.selectNodeContents(output.lastChild)
+                    first.selectNodeContents(content.firstChild)
+                    second.selectNodeContents(content.lastChild)
                     return second.getBoundingClientRect().top - first.getBoundingClientRect().top
                 }
                 const originalGap = lineGap()
@@ -533,6 +553,22 @@
                 assert(Math.abs(lineGap() - originalGap) < 0.1, 'turning off MAL size restores line spacing')
                 output.className = 'phpbb-preview mal-size'
                 assert(Math.abs(lineGap() - originalGap) < 0.1, 'other flavors keep their line spacing')
+            })
+            test('MAL size fixes forum text width and scrolls narrow panes', () => {
+                const doc = styleFixture.contentDocument
+                const output = doc.getElementById('output')
+                const content = output.firstElementChild
+                const right = doc.getElementById('right')
+                right.style.width = '500px'
+                output.className = 'mal-preview mal-size'
+                assert(content.getBoundingClientRect().width === 876, 'MAL forum text width is 876px')
+                assert(output.scrollWidth > output.clientWidth, 'narrow pane scrolls horizontally')
+                right.style.width = '1000px'
+                assert(content.getBoundingClientRect().width === 876, 'wide pane keeps the same text width')
+                output.className = 'mal-preview'
+                assert(content.getBoundingClientRect().width === 940, 'turning off MAL size restores fluid width')
+                output.className = 'phpbb-preview mal-size'
+                assert(content.getBoundingClientRect().width === 940, 'other flavors keep fluid width')
             })
         } catch (error) {
             results.push('FAIL: Loading preview styles: ' + error.message)
