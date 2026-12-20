@@ -535,12 +535,16 @@ const parser = {
         parser.output.classList.toggle('xenforo-preview', xenforo)
         parser.output.classList.toggle('phpbb-preview', phpbb)
         parser.output.classList.toggle('mybb-preview', mybb)
-        const malSize = localStorage.malSize === 'true'
-        const malSizeToggle = document.getElementById('mal-size-toggle')
-        malSizeToggle.hidden = !mal
-        malSizeToggle.setAttribute('aria-pressed', String(malSize))
-        malSizeToggle.textContent = 'MAL size: ' + (malSize ? 'on' : 'off')
-        parser.output.classList.toggle('mal-size', mal && malSize)
+        const malSize = localStorage.malSize === 'true' ? 'forum' :
+            ['forum', 'messages'].includes(localStorage.malSize) ? localStorage.malSize : 'full'
+        const malSizeSwitcher = document.getElementById('mal-size')
+        malSizeSwitcher.hidden = !mal
+        malSizeSwitcher.querySelectorAll('button').forEach(button => {
+            button.setAttribute('aria-pressed', String(button.value === malSize))
+        })
+        parser.output.classList.toggle('mal-size', mal && malSize !== 'full')
+        parser.output.classList.toggle('mal-forum', mal && malSize === 'forum')
+        parser.output.classList.toggle('mal-messages', mal && malSize === 'messages')
         document.querySelectorAll('[data-standard-only]').forEach(el => el.disabled = parser.flavor !== 'standard')
         document.querySelectorAll('[data-no-xenforo], [data-no-phpbb], [data-no-mybb]').forEach(el => {
             el.disabled = (xenforo && el.hasAttribute('data-no-xenforo')) ||
@@ -553,8 +557,9 @@ const parser = {
             sizes[index + 1].value = value
         })
     },
-    toggleMalSize: function () {
-        localStorage.malSize = String(localStorage.malSize !== 'true')
+    setMalSize: function (size) {
+        if (!['full', 'forum', 'messages'].includes(size)) throw new Error('Unknown MAL preview size: ' + size)
+        localStorage.malSize = size
         parser.updateFlavor()
     },
     setFlavor: function (flavor) {

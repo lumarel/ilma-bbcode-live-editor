@@ -10,7 +10,11 @@
     <option value="mybb">MyBB</option>
 </select>
 <div id="preview-label">Preview</div>
-<button id="mal-size-toggle" type="button" aria-label="MAL size" aria-pressed="false" onclick="parser.toggleMalSize()" hidden>MAL size: off</button>
+<div id="mal-size" role="group" aria-label="MAL preview size" hidden>
+    <button type="button" value="full" aria-pressed="true" onclick="parser.setMalSize(this.value)">Full</button>
+    <button type="button" value="forum" aria-pressed="false" onclick="parser.setMalSize(this.value)">Forum</button>
+    <button type="button" value="messages" aria-pressed="false" onclick="parser.setMalSize(this.value)">Messages</button>
+</div>
 <div id="buttons">
     <button data-standard-only></button>
     <button data-no-xenforo></button>
@@ -65,9 +69,12 @@
         assert(el.querySelector('b b').textContent === 'inner', 'same-tag nesting')
         assert(el.lastElementChild.style.textAlign === 'justify', 'justify')
     })
-    test('MAL size toggle preserves the editor and other flavors', () => {
+    test('MAL preview sizes preserve the editor and other flavors', () => {
         const previous = localStorage.getItem('malSize')
-        const button = document.getElementById('mal-size-toggle')
+        const switcher = document.getElementById('mal-size')
+        const button = size => switcher.querySelector('button[value="' + size + '"]')
+        const selected = size => button(size).getAttribute('aria-pressed') === 'true' &&
+            switcher.querySelectorAll('button[aria-pressed="true"]').length === 1
         try {
             localStorage.malSize = 'false'
             parser.input.value = '[size=50]text[/size]'
@@ -75,21 +82,33 @@
             parser.output.style.fontSize = '19px'
             parser.setFlavor('mal')
             parser.input.setSelectionRange(2, 8)
-            button.click()
-            assert(!button.hidden && button.textContent === 'MAL size: on' && button.getAttribute('aria-pressed') === 'true' &&
-                parser.output.classList.contains('mal-size') && localStorage.malSize === 'true', 'toggle enabled and saved')
+            assert(!switcher.hidden && selected('full') && !parser.output.classList.contains('mal-size'),
+                'legacy off preference restores full preview')
+            localStorage.malSize = 'true'
+            parser.updateFlavor()
+            assert(selected('forum') && parser.output.classList.contains('mal-forum'),
+                'legacy on preference restores forum preview')
+            button('messages').click()
+            assert(selected('messages') && parser.output.classList.contains('mal-size') &&
+                parser.output.classList.contains('mal-messages') && !parser.output.classList.contains('mal-forum') &&
+                localStorage.malSize === 'messages', 'messages selected and saved')
             assert(parser.output.querySelector('.mal-preview-content span').textContent === 'text', 'MAL content is wrapped')
             assert(parser.input.value === '[size=50]text[/size]' && parser.input.selectionStart === 2 &&
                 parser.input.selectionEnd === 8 && parser.input.style.fontSize === '19px', 'editor unchanged')
             parser.setFlavor('phpbb')
-            assert(button.hidden && !parser.output.classList.contains('mal-size') &&
+            assert(switcher.hidden && !parser.output.classList.contains('mal-size') &&
+                !parser.output.classList.contains('mal-messages') &&
                 parser.output.style.fontSize === '19px', 'other flavors unaffected')
             parser.setFlavor('mal')
-            assert(!button.hidden && button.getAttribute('aria-pressed') === 'true' &&
-                parser.output.classList.contains('mal-size'), 'MAL preference restored')
-            button.click()
-            assert(button.textContent === 'MAL size: off' && button.getAttribute('aria-pressed') === 'false' &&
-                !parser.output.classList.contains('mal-size') && parser.output.style.fontSize === '19px', 'toggle restores preview size')
+            assert(!switcher.hidden && selected('messages') &&
+                parser.output.classList.contains('mal-messages'), 'MAL preference restored')
+            button('forum').click()
+            assert(selected('forum') && localStorage.malSize === 'forum' && parser.output.classList.contains('mal-forum') &&
+                !parser.output.classList.contains('mal-messages'), 'forum selected and saved')
+            button('full').click()
+            assert(selected('full') && localStorage.malSize === 'full' && !parser.output.classList.contains('mal-size') &&
+                !parser.output.classList.contains('mal-forum') && parser.output.style.fontSize === '19px',
+                'full restores preview size')
         } finally {
             if (previous === null) localStorage.removeItem('malSize')
             else localStorage.setItem('malSize', previous)
@@ -518,22 +537,31 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=22">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=24">' +
         '<script src="../scripts/less.min.js"><\/script>' +
+        '<body class="light">' +
         '<div id="container"><div id="editor"><div id="right">' +
         '<div id="preview-header"><div id="preview-label" class="label">Preview</div>' +
-        '<button id="mal-size-toggle">MAL size: off</button></div>' +
+        '<div id="mal-size"><button aria-pressed="true">Full</button><button aria-pressed="false">Forum</button>' +
+        '<button aria-pressed="false">Messages</button></div></div>' +
         '<div id="output"><div class="mal-preview-content">first<br>second</div></div></div></div></div>'
     styleFixture.onload = async () => {
         try {
             await styleFixture.contentWindow.less.pageLoadFinished
-            test('MAL size button appears beside the preview label', () => {
+            test('MAL size buttons are connected beside the preview label', () => {
                 const doc = styleFixture.contentDocument
                 const header = doc.getElementById('preview-header')
                 const label = doc.getElementById('preview-label').getBoundingClientRect()
-                const button = doc.getElementById('mal-size-toggle').getBoundingClientRect()
-                assert(getComputedStyle(header).display === 'flex' && button.left >= label.right &&
-                    button.top < label.bottom && button.bottom > label.top, 'button is alongside the label')
+                const switcher = doc.getElementById('mal-size')
+                const bounds = switcher.getBoundingClientRect()
+                const buttons = [...switcher.querySelectorAll('button')]
+                assert(getComputedStyle(header).display === 'flex' && bounds.left >= label.right &&
+                    bounds.top < label.bottom && bounds.bottom > label.top, 'switcher is alongside the label')
+                assert(buttons.length === 3 && buttons[0].getBoundingClientRect().right === buttons[1].getBoundingClientRect().left &&
+                    buttons[1].getBoundingClientRect().right === buttons[2].getBoundingClientRect().left,
+                    'buttons are connected')
+                assert(getComputedStyle(buttons[0]).backgroundColor !== getComputedStyle(buttons[1]).backgroundColor,
+                    'selected button is visually distinct')
             })
             test('MAL size uses compact line spacing without affecting other previews', () => {
                 const doc = styleFixture.contentDocument
@@ -557,17 +585,23 @@
                 output.className = 'phpbb-preview mal-size'
                 assert(Math.abs(lineGap() - originalGap) < 0.1, 'other flavors keep their line spacing')
             })
-            test('MAL size fixes forum text width and scrolls narrow panes', () => {
+            test('MAL sizes fix text widths and scroll narrow panes', () => {
                 const doc = styleFixture.contentDocument
                 const output = doc.getElementById('output')
                 const content = output.firstElementChild
                 const right = doc.getElementById('right')
                 right.style.width = '500px'
-                output.className = 'mal-preview mal-size'
+                output.className = 'mal-preview mal-size mal-forum'
                 assert(content.getBoundingClientRect().width === 876, 'MAL forum text width is 876px')
                 assert(output.scrollWidth > output.clientWidth, 'narrow pane scrolls horizontally')
                 right.style.width = '1000px'
                 assert(content.getBoundingClientRect().width === 876, 'wide pane keeps the same text width')
+                output.className = 'mal-preview mal-size mal-messages'
+                assert(content.getBoundingClientRect().width === 790, 'MAL message text width is 790px')
+                assert(getComputedStyle(output).fontSize === '11px' && getComputedStyle(output).lineHeight === 'normal',
+                    'messages use compact text')
+                right.style.width = '500px'
+                assert(output.scrollWidth > output.clientWidth, 'messages scroll in narrow panes')
                 output.className = 'mal-preview'
                 assert(content.getBoundingClientRect().width === output.clientWidth - 60, 'turning off MAL size restores fluid width')
                 output.className = 'phpbb-preview mal-size'

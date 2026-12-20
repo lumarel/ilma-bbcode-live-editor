@@ -55,7 +55,7 @@
     <link rel="stylesheet" href="css/fa.css">
     <script src="https://www.gstatic.com/firebasejs/ui/4.6.1/firebase-ui-auth.js"></script>
     <link type="text/css" rel="stylesheet" href="https://www.gstatic.com/firebasejs/ui/4.6.1/firebase-ui-auth.css" />
-    <link rel="stylesheet/less" type="text/css" href="css/style.less?v=22" />
+    <link rel="stylesheet/less" type="text/css" href="css/style.less?v=24" />
     <script src="scripts/less.min.js"></script>
 </head>
 
@@ -152,8 +152,11 @@
             <div id="right">
                 <div id="preview-header">
                     <div id="preview-label" class="label">Preview</div>
-                    <button id="mal-size-toggle" type="button" aria-label="MAL size" aria-pressed="false" aria-controls="output"
-                        title="Toggle the MAL forum-style preview size and width" onclick="parser.toggleMalSize()" hidden>MAL size: off</button>
+                    <div id="mal-size" role="group" aria-label="MAL preview size" hidden>
+                        <button type="button" value="full" aria-pressed="true" aria-controls="output" onclick="parser.setMalSize(this.value)">Full</button>
+                        <button type="button" value="forum" aria-pressed="false" aria-controls="output" onclick="parser.setMalSize(this.value)">Forum</button>
+                        <button type="button" value="messages" aria-pressed="false" aria-controls="output" onclick="parser.setMalSize(this.value)">Messages</button>
+                    </div>
                 </div>
                 <div id="output"></div>
             </div>
