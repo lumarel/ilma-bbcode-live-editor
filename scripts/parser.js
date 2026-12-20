@@ -455,6 +455,12 @@ const parser = {
             if (whitelist.url.test(url)) {
                 el.setAttribute('href', url)
                 el.setAttribute('rel', 'noopener noreferrer')
+            } else if (parser.flavor === 'mal') {
+                const raw = document.createDocumentFragment()
+                raw.appendChild(document.createTextNode('[url' + arg + ']'))
+                raw.appendChild(content)
+                raw.appendChild(document.createTextNode('[/url]'))
+                return raw
             }
         } else if (tag === 'email') {
             const email = value || content.textContent

@@ -121,11 +121,13 @@
     test('Images, safe links and YouTube IDs', () => {
         const el = parse('[img align=right width=100 height=80 alt="a picture"]https://example.com/a.png[/img]' +
             '[img=20x30]https://example.com/b.png[/img][url=javascript:alert(1)]unsafe[/url]' +
-            '[url=https://example.com][b]safe[/b][/url][yt]UvHaYK3LDYU[/yt]')
+            '[url=https://example.com][b]safe[/b][/url][url= https://example.com]spaced[/url][yt]UvHaYK3LDYU[/yt]')
         assert(el.querySelector('img').style.cssFloat === 'right', 'image alignment')
         assert(el.querySelector('img').width === 100 && el.querySelector('img').alt === 'a picture', 'image attributes')
         assert(el.querySelectorAll('img')[1].height === 30, 'compact dimensions')
-        assert(!el.querySelector('a').hasAttribute('href'), 'reject script URL')
+        assert(el.querySelectorAll('a').length === 1, 'invalid URLs do not become links')
+        assert(el.textContent.includes('[url=javascript:alert(1)]unsafe[/url]'), 'script URL stays literal')
+        assert(el.textContent.includes('[url= https://example.com]spaced[/url]'), 'URL with leading space stays literal')
         assert(el.querySelector('a[href] b').textContent === 'safe', 'formatted link')
         assert(el.querySelector('iframe').src === 'https://www.youtube-nocookie.com/embed/UvHaYK3LDYU?rel=1', 'MAL video embed URL')
     })
