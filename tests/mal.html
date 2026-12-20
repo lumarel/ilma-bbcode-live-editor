@@ -537,7 +537,7 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=24">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=25">' +
         '<script src="../scripts/less.min.js"><\/script>' +
         '<body class="light">' +
         '<div id="container"><div id="editor"><div id="right">' +
@@ -597,10 +597,11 @@
                 right.style.width = '1000px'
                 assert(content.getBoundingClientRect().width === 876, 'wide pane keeps the same text width')
                 output.className = 'mal-preview mal-size mal-messages'
-                assert(content.getBoundingClientRect().width === 790, 'MAL message text width is 790px')
+                assert(content.getBoundingClientRect().width === 776, 'MAL message text width is 776px')
                 assert(getComputedStyle(output).fontSize === '11px' && getComputedStyle(output).lineHeight === 'normal',
                     'messages use compact text')
                 right.style.width = '500px'
+                assert(content.getBoundingClientRect().width === 776, 'narrow pane keeps the message text width')
                 assert(output.scrollWidth > output.clientWidth, 'messages scroll in narrow panes')
                 output.className = 'mal-preview'
                 assert(content.getBoundingClientRect().width === output.clientWidth - 60, 'turning off MAL size restores fluid width')
