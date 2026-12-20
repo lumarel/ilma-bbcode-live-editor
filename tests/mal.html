@@ -518,7 +518,7 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=20">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=22">' +
         '<script src="../scripts/less.min.js"><\/script>' +
         '<div id="container"><div id="editor"><div id="right">' +
         '<div id="preview-header"><div id="preview-label" class="label">Preview</div>' +
@@ -578,7 +578,8 @@
                 const output = doc.getElementById('output')
                 output.className = 'mal-preview mal-size'
                 output.firstElementChild.innerHTML =
-                    '<details><summary>my gift~</summary>text<details><summary>more!!</summary>nested</details></details>'
+                    '<details><summary>my gift~</summary><div class="spoiler-body">text<details><summary>more!!</summary>' +
+                    '<div class="spoiler-body">nested</div></details></div></details>'
                 const details = output.querySelector('details')
                 const summary = details.querySelector('summary')
                 const style = getComputedStyle(details)
@@ -589,7 +590,7 @@
                 assert(details.open, 'spoiler opens when clicked')
                 assert(getComputedStyle(summary, '::before').content === '"Hide "', 'open spoiler label')
                 const text = doc.createRange()
-                text.selectNode(details.childNodes[1])
+                text.selectNode(details.querySelector('.spoiler-body').firstChild)
                 assert(text.getBoundingClientRect().top >= summary.getBoundingClientRect().bottom,
                     'spoiler content starts below the button')
                 const nested = details.querySelector('details')
@@ -599,6 +600,50 @@
                 assert(!details.open, 'spoiler closes when clicked again')
                 output.className = 'xenforo-preview'
                 assert(getComputedStyle(details).paddingLeft === '10px', 'other flavors retain spoiler styling')
+            })
+            test('MAL spoiler buttons follow center and right alignment', () => {
+                const doc = styleFixture.contentDocument
+                const output = doc.getElementById('output')
+                output.className = 'mal-preview mal-size'
+                const content = output.firstElementChild
+                content.innerHTML = ['left', 'center', 'right'].map(align =>
+                    '<div style="text-align:' + align + '"><details><summary>' + align +
+                    '</summary><div class="spoiler-body">hidden</div></details></div>').join('')
+                const [left, center, right] = [...content.querySelectorAll('summary')].map(el => el.getBoundingClientRect())
+                const box = content.getBoundingClientRect()
+                assert(left.left === box.left, 'default spoiler button stays left')
+                assert(Math.abs((center.left + center.right) / 2 - (box.left + box.right) / 2) < 1, 'centered spoiler button')
+                assert(right.right === box.right, 'right-aligned spoiler button')
+            })
+            test('MAL spoiler buttons have space above and below', () => {
+                const doc = styleFixture.contentDocument
+                const output = doc.getElementById('output')
+                const content = output.firstElementChild
+                output.className = 'mal-preview mal-size'
+                const previousFlavor = parser.flavor
+                try {
+                    parser.flavor = 'mal'
+                    content.replaceChildren(parser.parse('[center][spoiler=first]hidden[/spoiler][/center]' +
+                        '[spoiler=second]visible[/spoiler][right][spoiler=third]hidden[/spoiler][/right]'))
+                } finally {
+                    parser.flavor = previousFlavor
+                }
+                const buttons = [...content.querySelectorAll('summary')]
+                const bounds = () => buttons.map(button => button.getBoundingClientRect())
+                const closed = bounds()
+                assert(closed[1].top - closed[0].bottom >= 8 && closed[2].top - closed[1].bottom >= 8,
+                    'consecutive closed spoiler buttons have vertical spacing')
+                buttons[1].click()
+                const body = buttons[1].nextElementSibling
+                const text = doc.createRange()
+                text.selectNodeContents(body)
+                assert(text.getBoundingClientRect().top - bounds()[1].bottom >= 4,
+                    'expanded spoiler text has space below the button')
+                assert(bounds()[2].top > text.getBoundingClientRect().bottom,
+                    'following spoiler remains below the expanded content')
+                output.className = 'xenforo-preview'
+                assert(getComputedStyle(buttons[0]).marginTop === '0px',
+                    'other flavors do not inherit MAL button spacing')
             })
             test('Editor and preview use native scrollbars', () => {
                 const doc = styleFixture.contentDocument

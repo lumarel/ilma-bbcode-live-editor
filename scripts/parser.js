@@ -515,6 +515,11 @@ const parser = {
             const item = document.createElement('li')
             item.appendChild(content)
             el.appendChild(item)
+        } else if (tag === 'spoiler' && parser.flavor === 'mal') {
+            const body = document.createElement('div')
+            body.className = 'spoiler-body'
+            body.appendChild(content)
+            el.appendChild(body)
         } else {
             el.appendChild(content)
         }
