@@ -23,7 +23,7 @@ The MAL preview supports the tags in [MAL's BBCode guide](https://myanimelist.ne
 
 In MAL mode, the **MAL size** button beside Preview toggles an 11px Verdana preview base, normal line spacing, and an 876px text width matching MAL forum posts. Narrower preview panes scroll horizontally. Turn it off to restore the usual preview size and spacing. The choice is remembered and does not change the editor, other flavors, or the BBCode; percentage sizes scale from the preview base. Private message widths have not been verified.
 
-The preview's vertical scrollbar uses its existing right-hand padding so appearing or disappearing does not change text wrapping.
+The editor and preview use native scrollbars, with synchronized scrolling. Scrollbar appearance and auto-hide behavior depend on browser and operating-system settings.
 
 YouTube embeds use `https://www.youtube-nocookie.com/embed/VIDEO_ID?rel=1`, matching the rendered video in [MAL's BBCode reference thread](https://myanimelist.net/forum/?topicid=398237).
 

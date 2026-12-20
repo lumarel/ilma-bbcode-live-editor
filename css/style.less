@@ -50,26 +50,26 @@
     --draft-link: @color4;
 }
 
-::-webkit-scrollbar-thumb:vertical {
+:not(#input):not(#output)::-webkit-scrollbar-thumb:vertical {
     background-color: var(--color-2);
     width: 2px;
     height: 2px;
     border: 2px solid var(--color-1)
 }
 
-::-webkit-scrollbar-thumb:horizontal {
+:not(#input):not(#output)::-webkit-scrollbar-thumb:horizontal {
     background-color: var(--color-2);
     width: 2px;
     height: 1px;
     border: 6px solid var(--color-1)
 }
 
-::-webkit-scrollbar {
+:not(#input):not(#output)::-webkit-scrollbar {
     width: 9px;
     border: 4px solid var(--color-1)
 }
 
-::-webkit-scrollbar-track {
+:not(#input):not(#output)::-webkit-scrollbar-track {
     border: 4px solid var(--color-1)
 }
 
@@ -361,15 +361,9 @@ button {
 
         #output {
             padding: 30px;
-            padding-right: calc(30px - var(--preview-scrollbar-width, 0px));
             height: 100%;
             font-family: 'Noto Sans', sans-serif;
             overflow: auto;
-            scrollbar-gutter: stable;
-
-            @supports not (scrollbar-gutter: stable) {
-                overflow-y: scroll;
-            }
 
             &.mal-preview.mal-size {
                 font-size: 11px !important;

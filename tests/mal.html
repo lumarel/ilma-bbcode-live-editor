@@ -518,17 +518,15 @@
     })
     const styleFixture = document.createElement('iframe')
     styleFixture.style.cssText = 'position:fixed;left:-10000px;width:1000px;height:200px'
-    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=18">' +
+    styleFixture.srcdoc = '<link rel="stylesheet/less" type="text/css" href="../css/style.less?v=20">' +
         '<script src="../scripts/less.min.js"><\/script>' +
         '<div id="container"><div id="editor"><div id="right">' +
         '<div id="preview-header"><div id="preview-label" class="label">Preview</div>' +
         '<button id="mal-size-toggle">MAL size: off</button></div>' +
         '<div id="output"><div class="mal-preview-content">first<br>second</div></div></div></div></div>'
     styleFixture.onload = async () => {
-        let previewScrollbarObserver
         try {
             await styleFixture.contentWindow.less.pageLoadFinished
-            previewScrollbarObserver = observePreviewScrollbar(styleFixture.contentDocument.getElementById('output'))
             test('MAL size button appears beside the preview label', () => {
                 const doc = styleFixture.contentDocument
                 const header = doc.getElementById('preview-header')
@@ -571,9 +569,9 @@
                 right.style.width = '1000px'
                 assert(content.getBoundingClientRect().width === 876, 'wide pane keeps the same text width')
                 output.className = 'mal-preview'
-                assert(content.getBoundingClientRect().width === 940, 'turning off MAL size restores fluid width')
+                assert(content.getBoundingClientRect().width === output.clientWidth - 60, 'turning off MAL size restores fluid width')
                 output.className = 'phpbb-preview mal-size'
-                assert(content.getBoundingClientRect().width === 940, 'other flavors keep fluid width')
+                assert(content.getBoundingClientRect().width === output.clientWidth - 60, 'other flavors keep fluid width')
             })
             test('MAL spoiler buttons do not indent nested content', () => {
                 const doc = styleFixture.contentDocument
@@ -602,29 +600,101 @@
                 output.className = 'xenforo-preview'
                 assert(getComputedStyle(details).paddingLeft === '10px', 'other flavors retain spoiler styling')
             })
-            test('Preview scrollbar does not change text width', () => {
+            test('Editor and preview use native scrollbars', () => {
                 const doc = styleFixture.contentDocument
                 const output = doc.getElementById('output')
                 const content = output.firstElementChild
+                const input = doc.createElement('textarea')
+                input.id = 'input'
+                doc.body.appendChild(input)
                 output.className = 'mal-preview'
                 output.style.width = '500px'
                 output.style.height = '100px'
                 content.innerHTML = '<details><summary>spoiler</summary>' + Array(30).fill('line').join('<br>') + '</details>'
                 const details = content.querySelector('details')
-                const width = content.getBoundingClientRect().width
-                assert(width === output.offsetWidth - 60, 'scrollbar occupies the existing padding')
+                assert(getComputedStyle(output).scrollbarGutter === 'auto' &&
+                    getComputedStyle(output).paddingRight === '30px', 'native preview scrollbar and padding')
+                if (styleFixture.contentWindow.CSS.supports('selector(::-webkit-scrollbar)')) {
+                    assert(getComputedStyle(input, '::-webkit-scrollbar').width === 'auto', 'editor scrollbar is unstyled')
+                    assert(getComputedStyle(output, '::-webkit-scrollbar').width === 'auto', 'preview scrollbar is unstyled')
+                    assert(getComputedStyle(doc.getElementById('right'), '::-webkit-scrollbar').width === '9px',
+                        'other scrollbars retain their styling')
+                }
                 assert(output.scrollHeight === output.clientHeight, 'closed spoiler fits')
                 details.open = true
                 assert(output.scrollHeight > output.clientHeight, 'long content overflows')
-                assert(content.getBoundingClientRect().width === width, 'overflow does not change text width')
+                assert(content.getBoundingClientRect().width === output.clientWidth - 60, 'content follows native scrollbar width')
                 output.scrollTop = 50
                 assert(output.scrollTop > 0, 'preview remains scrollable')
+                input.remove()
             })
+            const input = parser.input
+            const output = parser.output
+            const oldInputStyle = input.style.cssText
+            const oldOutputStyle = output.style.cssText
+            const oldInputValue = input.value
+            const oldWrap = input.wrap
+            const oldInputScroll = input.onscroll
+            const oldOutputScroll = output.onscroll
+            const oldRender = parser.render
+            const nextScroll = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            try {
+                parser.render = () => {}
+                parser.init()
+                parser.render = oldRender
+                input.style.cssText = 'width:200px;height:80px;overflow:auto'
+                output.style.cssText = 'width:200px;height:80px;overflow:auto;white-space:nowrap'
+                input.value = Array(100).fill('line of text ' + 'x'.repeat(100)).join('\n')
+                parser.preview(input.value)
+                await nextScroll()
+                input.scrollTop = 120
+                await nextScroll()
+                test('Editor scrolling synchronizes the preview', () => {
+                    assert(input.scrollTop === 120 && output.scrollTop === 120,
+                        'preview follows editor: ' + input.scrollTop + ', ' + output.scrollTop)
+                })
+                output.scrollTop = 80
+                await nextScroll()
+                test('Preview scrolling synchronizes the editor', () => {
+                    assert(output.scrollTop === 80 && input.scrollTop === 80, 'editor follows preview')
+                })
+                input.scrollTop = 0
+                output.scrollTop = 0
+                await nextScroll()
+                output.scrollLeft = 60
+                await nextScroll()
+                input.scrollTop = 90
+                await nextScroll()
+                test('Horizontal preview scrolling does not interrupt vertical sync', () => {
+                    assert(output.scrollLeft === 60, 'preview scrolls horizontally')
+                    assert(input.scrollTop === 90 && output.scrollTop === 90, 'preview still follows editor')
+                })
+                input.scrollTop = 0
+                output.scrollTop = 0
+                input.wrap = 'off'
+                await nextScroll()
+                input.scrollLeft = 60
+                await nextScroll()
+                output.scrollTop = 90
+                await nextScroll()
+                test('Horizontal editor scrolling does not interrupt vertical sync', () => {
+                    assert(input.scrollLeft === 60, 'editor scrolls horizontally')
+                    assert(output.scrollTop === 90 && input.scrollTop === 90, 'editor still follows preview')
+                })
+            } finally {
+                parser.render = oldRender
+                input.onscroll = oldInputScroll
+                output.onscroll = oldOutputScroll
+                input.style.cssText = oldInputStyle
+                output.style.cssText = oldOutputStyle
+                input.value = oldInputValue
+                input.wrap = oldWrap
+                parser.preview(oldInputValue)
+            }
         } catch (error) {
             results.push('FAIL: Loading preview styles: ' + error.message)
             console.error(error)
         } finally {
-            if (previewScrollbarObserver) previewScrollbarObserver.disconnect()
             document.getElementById('results').textContent = results.join('\n')
             styleFixture.remove()
         }
